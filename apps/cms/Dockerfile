@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.28.0@sha256:bb22d9815c728170f72750f4e5b0d672e06176142e1d602c7e66c050100b7e5b
 
 # 1. Build
-FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS builder
+FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS builder
 WORKDIR /repo
 RUN apk add --no-cache libc6-compat
 RUN npm install -g pnpm@12.14.0
@@ -52,7 +52,7 @@ RUN --network=none pnpm --filter siab-payload payload generate:types \
 RUN test -z "$(find /repo/apps/cms/.next/standalone -type f -name esbuild)"
 
 # 2. Runtime
-FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS runner
+FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runner
 WORKDIR /app
 ARG SIAB_BUILD_REVISION=unknown
 ENV NODE_ENV=production
