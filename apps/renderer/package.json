@@ -24,7 +24,7 @@
     "posthog-js": "1.415.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "vite": "8.3.5"
+    "vite": "8.4.1"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
