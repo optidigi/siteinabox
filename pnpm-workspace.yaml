@@ -18,7 +18,7 @@ overrides:
   dompurify: "3.4.17"
   "sass@1.77.4>immutable": "4.3.9"
   hono: "4.13.18"
-  js-yaml: "4.3.2"
+  js-yaml: "5.5.0"
   sharp: "0.35.5"
   "strnum>anynum": "1.0.0"
 
