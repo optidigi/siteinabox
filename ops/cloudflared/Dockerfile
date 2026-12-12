@@ -1,11 +1,11 @@
-# syntax=docker/dockerfile:1.28.0@sha256:bb22d9815c728170f72750f4e5b0d672e06176142e1d602c7e66c050100b7e5b
+# syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS native
 RUN apk add --no-cache git
 COPY ops/cloudflared /recipes
 RUN sh /recipes/build.sh
 
 # Reuse the current pinned publisher trust bundle, without shipping Node or its OS.
-FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS certificates
+FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS certificates
 
 FROM scratch AS runtime
 COPY --from=native /out/cloudflared /usr/local/bin/cloudflared
