@@ -6,7 +6,7 @@ RUN apk add --no-cache git
 COPY ops/native-components /native-recipes
 RUN sh /native-recipes/build.sh esbuild-0.28.2
 
-FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS builder
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS builder
 WORKDIR /repo
 COPY ops/native-components/Test-Esbuild.mjs ops/native-components/Install-Esbuild.sh /repo/ops/native-components/
 RUN apk add --no-cache libc6-compat \
@@ -40,7 +40,7 @@ RUN --mount=from=native-tools,source=/out,target=/native,ro \
  && mkdir -p /app/native-notices/esbuild-0.28.2 \
  && cp -R /native/notices/. /app/native-notices/esbuild-0.28.2/
 
-FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS runner
+FROM node:26.14.0-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
