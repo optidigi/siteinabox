@@ -5,7 +5,8 @@ import { gunzipSync } from "node:zlib"
 
 import { chromium } from "playwright"
 
-import { astroCli, getOpenPort, waitForRenderer } from "./host-routing-harness.mjs"
+import { astroCli } from "./astro-cli.mjs"
+import { getOpenPort, waitForRenderer } from "./host-routing-harness.mjs"
 
 async function stopChild(child) {
   if (child.exitCode !== null) return
