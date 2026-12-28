@@ -10,8 +10,9 @@ policies are in [historical receipts](dependency-security-history.md).
 ## What blocks where
 
 `scripts/release-risk.mjs` owns the decision. "CI" means pull requests and pushes to main
-(`ci.yml`). "Publication" means `publish-images.yml`, which pushes `:main` (staging). "Release"
-means `release.yml`, which moves `:stable` (production). The weekly report never fails.
+(`ci.yml`). "Publication" means `publish-images.yml`, which pushes the `:main`
+registry tag. "Release" means `release.yml`, which moves `:stable` to propose
+a production update. The weekly report never fails.
 
 | What | CI | Publication (`:main`) | Release (`:stable`) |
 |---|---|---|---|

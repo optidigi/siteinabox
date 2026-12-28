@@ -107,7 +107,8 @@ immutable registry digest and run and is retained for 90 days. The checks run
 from the trusted main workflow revision; inputs never select executable code.
 A re-run pushes the same bytes again and is safe.
 
-Staging follows `:main`. Production follows `:stable`, which only `release.yml`
+After permanent staging is retired, use the [CI rehearsal](production-server.md#rehearse-on-ci)
+with the qualified six-image set. Production follows `:stable`, which only `release.yml`
 moves: it re-tags the `sha-<commit>` manifests of one commit as `:stable` (same
 digests, no rebuild) and moves the git tag `stable`. Run it from Actions for
 current main or a full main SHA (an older eligible commit is a rollback), push a current-policy `v*` tag,
@@ -118,8 +119,8 @@ Publication reads back each pushed digest and retains a 90-day `qualification-<a
 receipt for all six images. Release verifies the matching successful publisher, both run
 attempts and every manifest hash before the first write. The dependency override cannot
 bypass these checks. Missing or expired evidence blocks rollback too. Verify recovery
-eligibility before enabling this policy, especially for older releases. A new backfill
-also changes staging. Restrict historical tags and reruns in GitHub before rollout.
+eligibility before enabling this policy, especially for older releases. A backfill
+also moves the `:main` registry tag. Restrict historical tags and reruns in GitHub before rollout.
 
 Before re-tagging, its dependency release gate scans the commit's `sha-<commit>`
 images and dependencies (`--mode release`) and blocks on unwaived high findings
