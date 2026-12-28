@@ -55,8 +55,9 @@ env:
     ghcr.io/optidigi/siteinabox-site
   # Tag CI puts on each image for a commit: {sha} = full commit sha.
   COMMIT_TAG: sha-{sha}
-  # Only dependency manifests and lockfiles are eligible for scheduled release.
-  AUTO_PATHS: '^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|(apps|packages)/[^/]+/package\.json)$'
+  # What Renovate may change in a scheduled release: packages, base images, Node.js and Actions. Left out on
+  # purpose: ops/postgres (a database image needs a person, see docs/runbooks/image-publication.md).
+  AUTO_PATHS: '^(\.nvmrc|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|(apps|packages)/[^/]+/package\.json|apps/[^/]+/Dockerfile|ops/(cloudflared|exchange-worker)/Dockerfile|\.github/(workflows|actions/[^/]+)/[^/]+)$'
 
 jobs:
   release:
@@ -109,7 +110,7 @@ jobs:
             # Inspect every changed path, including deletions and both sides of renames.
             git diff --no-renames --name-only -z "$prev" "$commit" > "$RUNNER_TEMP/changed" || exit 1
             while IFS= read -r -d '' path; do
-              [[ $path =~ $AUTO_PATHS ]] || { say "Outside the dependency file allowlist: release by hand."; return 1; }
+              [[ $path =~ $AUTO_PATHS ]] || { say "$path is not a file scheduled releases may change: release by hand."; return 1; }
             done < "$RUNNER_TEMP/changed"
             # Every check on the commit must have finished green (this release job and the weekly report excluded).
             not_green=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs" \

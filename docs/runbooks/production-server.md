@@ -38,8 +38,9 @@ cloudflared), with three kinds of tags.
    rebuild) as `sha-<commit>` and `main`.
 2. Release: Actions → **release** moves `stable` to the `sha-<commit>` images of current `main`, or of the
    full main SHA you enter. Manual runs, `v*` tags and weekday 09:00 UTC Renovate runs make the
-   [same checks](image-publication.md#publish-and-release). Automatic releases require changes confined
-   to dependency files. A successful release marks the commit with Git tag `stable`.
+   [same checks](image-publication.md#publish-and-release). A weekday run
+   releases by itself only when every change since the last release came from Renovate and none touches the
+   database image. A successful release marks the commit with Git tag `stable`.
 3. The server pins the new digests in infra and deploys them, normally within 10 minutes. Check the live
    sites.
 
