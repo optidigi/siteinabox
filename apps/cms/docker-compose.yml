@@ -1,7 +1,6 @@
-# Production compose for the SiteInABox CMS.
-# Deploy path on VPS: /srv/saas/infra/stacks/siteinabox/apps/cms/compose.yml
-# Pulls image from ghcr.io. Postgres lives alongside on the internal network.
-# Reverse proxying handled by the shared Traefik edge on the external proxy network.
+# Compose file for the SiteInABox CMS and its Postgres, for reference and local runs.
+# The deployed definition is apps/siteinabox-cms/compose.yaml in Optidigi/infra, with pinned images:
+# https://github.com/optidigi/infra#release-channels
 name: siteinabox-cms
 
 services:

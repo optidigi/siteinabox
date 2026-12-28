@@ -1,14 +1,19 @@
 name: release
 
-# Moves the :stable channel to the images CI already built for one commit. Prod follows :stable
-# (Optidigi/infra README, "Release channels"); staging follows :main. Nothing is rebuilt: prod gets
-# exactly the bytes CI tested. The git tag `stable` marks the released commit.
+# Moves :stable to the images CI already built for one commit on main. Nothing is rebuilt: production
+# gets exactly the bytes CI tested. The server's tracker then pins the new digests in Optidigi/infra
+# and deploys them, normally within 10 minutes (https://github.com/optidigi/infra#release-channels).
+# The git tag `stable` marks the released commit.
 #
 #   Actions → release                 release current main
 #   Actions → release, commit=<sha>   release that commit (an older one = rollback)
-#   git push origin v1.2.3            release the tagged commit (must be on main)
-#   weekdays 10:00                    release main by itself, but only when every commit since the last
+#   git push origin v1.2.3            release the tagged commit (must be on main); new releases only,
+#                                     roll back through Actions
+#   weekdays 09:00 UTC                release main by itself, but only when every commit since the last
 #                                     release came from Renovate and CI on it is green
+#
+# A release needs the latest main ci run for the commit and its image publication to have succeeded,
+# and all images to exist as sha-<commit> with that commit as revision label.
 #
 # siteinabox: a dependency release gate runs before the Release step; it must pass on the exact commit
 # and the Release step retags only the image digests the gate scanned. Emergency rollback past the gate:
@@ -17,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       commit:
-        description: Full main commit SHA (empty = current main; an older qualified commit rolls back)
+        description: Full main commit SHA (empty = current main; an older commit rolls back)
         required: false
         default: ""
       override_reason:
@@ -58,7 +63,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      # Policy, scripts and workflow logic come from main, also for tag pushes (the tag only selects the commit).
+      # Scripts and policy come from main, also for tag pushes. The workflow itself does not: a tag push
+      # runs the release.yml of the tagged commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
@@ -204,6 +210,12 @@ jobs:
             echo "$token" > "m/$i.token"
             digest="sha256:$(sha256sum "m/$i.json" | cut -d' ' -f1)"
             [[ $(grep -i '^docker-content-digest:' "m/$i.h" | cut -d' ' -f2 | tr -d '\r') == "$digest" ]]
+            # The image must say it was built from this commit.
+            config=$(jq -er .config.digest "m/$i.json")
+            curl -fsSL -o "m/$i.config" -H "Authorization: Bearer $token" "https://ghcr.io/v2/$repo/blobs/$config"
+            echo "${config#sha256:}  m/$i.config" | sha256sum --check --quiet
+            revision=$(jq -r '.config.Labels["org.opencontainers.image.revision"] // ""' "m/$i.config")
+            [[ $revision == "$commit" ]] || { say "$image:$tag was not built from ${commit:0:7}: not releasing."; exit 1; }
             echo "$image@$digest" >> released
           done
           # siteinabox: retag only what the dependency gate passed, for this commit, at the digests it scanned.
@@ -215,7 +227,10 @@ jobs:
           jq -se --arg sha "$commit" 'length == 1 and .[0].sha == $sha' m/verified.json >/dev/null
           jq -r '"Verified CI run \(.ci), attempt \(.attempt), publication \(.publication), attempt \(.publicationAttempt)."' m/verified.json >> "$GITHUB_STEP_SUMMARY"
           if (( !auto )) && [[ $commit != "$(git rev-parse origin/main)" ]]; then
-            git push -fq origin "$commit:refs/tags/release-hold"
+            # Only its existence matters. On main, because GitHub refuses this token a tag on a commit
+            # whose workflow files differ from main's.
+            git fetch -q origin main
+            git push -fq origin origin/main:refs/tags/release-hold
           fi
           i=0
           for image in $IMAGES; do
@@ -227,9 +242,11 @@ jobs:
           done
 
           git tag -f stable "$commit"
-          git push -fq origin refs/tags/stable
+          # Refused for the same kind of commit, so a rollback can end here with the images already released.
+          git push -fq origin refs/tags/stable ||
+            say "::warning::Released, but GitHub did not let this job move the git tag stable. The weekly security report fails until you move it by hand: git push -f origin $commit:refs/tags/stable"
           if (( !auto )) && [[ $commit == "$(git rev-parse origin/main)" ]] && git show-ref --verify --quiet refs/tags/release-hold; then
             git push -q origin :refs/tags/release-hold
           fi
-          say "Released $commit as :stable$( ((auto)) && echo ' (automatic: Renovate updates only)'). Host approval and rollout verification pending:"
+          say "Released $commit as :stable$( ((auto)) && echo ' (automatic: Renovate updates only)'). The server deploys it, normally within 10 minutes:"
           sed 's/^/- /' released >> "$GITHUB_STEP_SUMMARY"

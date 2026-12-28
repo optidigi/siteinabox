@@ -10,8 +10,9 @@ policies are in [historical receipts](dependency-security-history.md).
 ## What blocks where
 
 `scripts/release-risk.mjs` owns the decision. "CI" means pull requests and pushes to main
-(`ci.yml`). "Publication" means `publish-images.yml`, which pushes `:main` (staging). "Release"
-means `release.yml`, which moves `:stable` (production). The weekly report never fails.
+(`ci.yml`). "Publication" means `publish-images.yml`, which pushes the `:main`
+registry tag. "Release" means `release.yml`, which moves `:stable` (production).
+The weekly report never fails.
 
 | What | CI | Publication (`:main`) | Release (`:stable`) |
 |---|---|---|---|
@@ -93,7 +94,7 @@ warning. Scanner downloads still verify the SHA-256 digests pinned in
   before this gate existed therefore runs the old, ungated workflow. Release by Actions →
   release, commit=<sha>, rather than by tagging old commits.
 - Emergency rollback: Actions → release with `commit` and `override_reason`. The gate still runs
-  and reports. The override leaves exact CI and publication receipt checks mandatory. The reason, actor and findings go to the step summary and a
+  and reports. The override leaves the CI, publication and image checks mandatory. The reason, actor and findings go to the step summary and a
   warning. The override exists only for manual runs, never for the schedule or tag pushes. See
   [image publication](runbooks/image-publication.md#emergency-rollback-past-the-dependency-gate).
 - `dependency-security.yml` (weekly): `--mode report` scans the `:stable` images and the commit

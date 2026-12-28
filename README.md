@@ -46,12 +46,9 @@ Generated tenant sites are validated data and immutable published snapshots.
 They are not tenant-specific source repositories, workflows, or images.
 
 
-### Deployment approval
+### Release and rollback
 
-After the [infra host approval switch](https://github.com/optidigi/infra/blob/main/docs/host-approval.md),
-publishing a channel proposes an update. An operator approves the exact infra revision
-before the server deploys it. Verify the running digest and the live application.
-Use the release action on main for rollback to a commit with a valid receipt.
-For historical or expired receipts, freeze tracking and recover the recorded
-last-good pins through a reviewed infra change. Never rerun an old release workflow.
-Releasing an older commit sets the release-hold tag. A manual release of current main clears it and allows scheduled updates to resume.
+Release from Actions → **release**: it moves `:stable` to current `main`, and the server
+deploys it, normally within 10 minutes. To roll back, run it again with an older `commit`.
+See [production server](docs/runbooks/production-server.md) and
+[infra release channels](https://github.com/optidigi/infra#release-channels).

@@ -1,6 +1,7 @@
-# Production compose for the generic SiteInABox renderer and its private
-# outbound-only Cloudflare Tunnel connector.
-# Deploy path on VPS: /srv/saas/infra/stacks/siteinabox/apps/renderer/compose.yml
+# Compose file for the generic SiteInABox renderer and its private outbound-only Cloudflare Tunnel
+# connector, for reference and local runs.
+# The deployed definition is apps/siteinabox-renderer/compose.yaml in Optidigi/infra, with pinned images:
+# https://github.com/optidigi/infra#release-channels
 name: siteinabox-renderer
 
 services:

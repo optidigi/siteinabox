@@ -50,6 +50,7 @@ test("release.yml runs the dependency release gate before moving :stable", () =>
     "gate commit unchecked": s => s.replace('[[ $GATE_RAN == 1 && $GATE_COMMIT == "$commit" ]] || {', "true || {"),
     // Digests: Release must retag what the gate scanned.
     "qualification skipped": s => s.replace('node scripts/qualified-release.mjs "$commit"', "true"),
+    "revision label unchecked": s => s.replace('[[ $revision == "$commit" ]] || {', 'true || {'),
     "digests unchecked": s => s.replace('if ! diff <(sort "$GATE_DIGESTS") <(sort released)', "if false"),
     // Scheduled runs: eligibility first, never red when they would not release.
     "manual failure swallowed": s => s.replace('else\n            exit "$status"', "else\n            true"),

@@ -83,6 +83,6 @@ operation. A Git revert does not revert live settings.
 
 G01 Actions containment remains a separate installed control. Read it back and
 check publisher queues before relevant merges. Keep historical Docker publisher
-actions excluded. Green main CI publishes images to `:main` (staging); production
+actions excluded. Green main CI publishes images to the `:main` registry tag. Production
 follows `:stable`, moved only by `release.yml`. See [image publication](image-publication.md).
 Source completion authorizes no provider writes.
