@@ -100,15 +100,11 @@ When changing `apps/cms`:
 
 ## Verification and handoff
 
-- Use `docs/verification-matrix.json` and its runner for command coverage and
-  local/CI settings; setup and prerequisite guidance lives in
-  `docs/runbooks/local-development.md`.
-- For CI aggregation, protection diagnostics or delivery settings, read
-  `docs/runbooks/protected-delivery.md`.
+- For what CI checks, the required checks and local commands, read `docs/runbooks/ci.md`;
+  setup and prerequisites are in `docs/runbooks/local-development.md`.
 
 - Before a build, run the owning cheap gates. After a slow failure, isolate its
-  symptom before repeating qualification. Use the profiles and diagnostic/evidence
-  commands in [fast feedback](docs/runbooks/fast-feedback.md); diagnostics never
+  symptom before repeating qualification. Use the focused commands in [fast feedback](docs/runbooks/fast-feedback.md); diagnostics never
   replace required CI.
 - Stop expanding verification when the changed surface and triggered risk are
   proven. Documentation-only changes do not require application builds, image
@@ -122,8 +118,6 @@ When changing `apps/cms`:
   of the deployed image SHA.
 - Never weaken tests, typing, access rules, constraints, visual-parity checks,
   legal-integrity checks, or release controls to make work pass.
-- For a workspace package used by an image, verify the consuming image
-  workflow's path filters.
 - Review the final diff for scope, secrets, generated files, compatibility,
   release effects, canonical documentation, and unrelated changes.
 - Report baseline and final SHA/dirty state, risk, changed files/commits, exact

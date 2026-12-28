@@ -6,7 +6,7 @@ no registry login and no registry cache exports. Trusted main runs additionally
 retain the verified TAR archives; pull request runs retain no archive. `pnpm publication:check` protects this boundary and tests
 the publication admission checks. The canonical CI image matrix and
 `required-ci` remain required evidence; see
-[protected delivery](protected-delivery.md).
+[CI](ci.md).
 
 ## Producers and admission
 

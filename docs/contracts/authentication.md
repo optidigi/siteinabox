@@ -208,7 +208,7 @@ or the separately approved restore procedure. Source merge does not authorize
 production migration or close the final-schema recovery/Amicare gates.
 
 Real SDK/PostgreSQL regressions and the built-app journey cover this authority.
-The [verification matrix](../verification-matrix.md) owns commands and settings;
+[CI](../runbooks/ci.md) owns commands and settings;
 the [local runbook](../runbooks/local-development.md#real-built-application-browser-journey)
 owns setup, captured-mail isolation and retained evidence. Live inbox/OAuth and
 production behavior remain separate release proofs.
@@ -424,8 +424,8 @@ create no SDK verification/account/session and issuance does not create preview
 users. `better-auth-upgrade.test.ts` uses the M02-authorized real PostgreSQL
 resource for committed migrations, empty/populated planner checks, account/link
 preservation, session revocation and the signed local builder cookie. Existing
-password/recovery/role/tenant and invitation tests remain required. See the
-[verification matrix](../verification-matrix.md) for canonical commands and
+password/recovery/role/tenant and invitation tests remain required. See
+[CI](../runbooks/ci.md) for the commands and
 [local setup](../runbooks/local-development.md#step-7-authorize-disposable-verification-then-run-tests)
 for prerequisites. Hosted consuming-image evidence is distinct from local tests.
 

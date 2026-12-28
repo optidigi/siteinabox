@@ -6,14 +6,8 @@ with their behavior and separate independent maintenance from feature work.
 
 ## Select checks before building
 
-- `pnpm check:preflight` runs cheap repository and CMS frontend contracts, with
-  no-CSS first. The generic `fast` profile does not include the CMS frontend gates.
-- `pnpm check:affected --base FULL_SHA --plan` previews local profiles for changed
-  owners, including working/untracked files. Omit `--plan` to execute. Shared or
-  unknown paths select every local profile. This is preflight, not full testing.
-- Add focused regressions and verification for the task's highest risk. The runner
-  deduplicates combined profiles and records source/dirty state, commands, results
-  and elapsed times in ignored `artifacts/verification.json`.
+- `pnpm check:fast` runs repository contracts; `pnpm check:cms-fast` runs the CMS lint gates.
+- Add focused regressions and verification for the task's highest risk.
 
 After an expensive failure, isolate its exact symptom at the smallest existing
 unit, component, real-database or focused browser seam. Reuse successful evidence

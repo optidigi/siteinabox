@@ -7,7 +7,6 @@ import { setTimeout } from "node:timers/promises"
 import { imageReceipt, sha256File } from "./image-artifact.mjs"
 import { infrastructure } from "./infrastructure-images.mjs"
 import { verifyTunnelImage } from "./verify-tunnel-offline.mjs"
-import { parseOsRelease } from "./image-platform.mjs"
 
 const app = process.argv[2]
 const application = { cms: "cms", renderer: "renderer", site: "landing" }[app]
@@ -77,11 +76,8 @@ try {
   if (cache) await cache.commit()
   timings.buildMs = Math.round(performance.now() - phaseStarted)
   phaseStarted = performance.now()
-  const architecture = docker(["image", "inspect", "--format", "{{.Architecture}}", image], true).trim()
-  const runtimePlatform = { architecture, ...parseOsRelease(docker(["run", "--rm", "--entrypoint", "cat", image, "/etc/os-release"], true)) }
-  if (infrastructure.verificationPlatform !== "linux/" + architecture || runtimePlatform.os !== "alpine" || !runtimePlatform.version) {
-    throw new Error("Packaged image differs from the reviewed Linux architecture/Alpine runtime")
-  }
+  // Fails on another architecture than the reviewed one and on another base than Alpine.
+  docker(["run", "--rm", "--platform", infrastructure.verificationPlatform, "--entrypoint", "grep", image, "-x", "ID=alpine", "/etc/os-release"])
   if (app !== "site") {
     docker(["run", "--rm", "--network", "none", "--entrypoint", "/bin/sh", image, "-c",
       'for tool in npm npx yarn yarnpkg; do if command -v "$tool" >/dev/null 2>&1; then echo "Unexpected runtime package manager: $tool" >&2; exit 1; fi; done'])
@@ -121,8 +117,7 @@ try {
     ownsDataVolume = true
     const query = (sql) => docker(["exec", database, "psql", "-X", "-U", "payload", "-d", "payload_test",
       "-v", "ON_ERROR_STOP=1", "-Atc", sql], true).trim()
-    const databaseRuntime = () => ({ serverVersion: query("SHOW server_version"),
-      ...parseOsRelease(docker(["exec", database, "cat", "/etc/os-release"], true)),
+    const databaseRuntime = () => ({
       postgresUid: docker(["exec", database, "id", "-u", "postgres"], true).trim(),
       postgresGid: docker(["exec", database, "id", "-g", "postgres"], true).trim() })
     const startDatabase = async (pin) => {

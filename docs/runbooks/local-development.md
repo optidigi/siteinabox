@@ -267,7 +267,7 @@ use a later `DATA_DIR` value to remove another directory. Only the current run's
 storage is removed. Preserve the resource file/root for the next approved run.
 
 - **Pure safety fixtures:** `pnpm cms:test:guard` (no PostgreSQL/provider connection).
-- **CMS unit/integration tests:** `pnpm --dir apps/cms test` (authorized environment required). Canonical CI partitions the same inventory across separately owned services; see [canonical CI](ci-canonical.md). Do not run local partitions concurrently against one database.
+- **CMS unit/integration tests:** `pnpm --dir apps/cms test` (authorized environment required). Canonical CI partitions the same inventory across separately owned services; see [CI](ci.md). Do not run local partitions concurrently against one database.
 - **Focused integration:** `pnpm --dir apps/cms test tests/integration/`.
 - **Typecheck:** `pnpm --dir apps/cms typecheck` (runs owning Next type generation).
 
@@ -295,12 +295,7 @@ the repository root when verifying a change across the monorepo. These checks
 use local fixtures and services only; provider operations, paid checkout,
 production smoke, and image publication are separate release activities.
 
-The [verification matrix](../verification-matrix.md) owns command coverage,
-arguments, settings and pass/fail rules. Use `pnpm check:fast` for repository
-contracts and `pnpm check:ci` for the full sequence after installing its
-prerequisites. The latter uses CI browser settings and this checkout's fresh
-landing build/server. Stop any existing listener on its configured test port
-before running; the CI profile deliberately refuses to reuse it.
+Run `pnpm check:fast` for repository contracts; [CI](ci.md) lists every other check.
 
 The matrix does not install PostgreSQL, BIND, Chromium/system libraries or Docker.
 An isolated BIND binary can satisfy focused tests with explicit injection, while

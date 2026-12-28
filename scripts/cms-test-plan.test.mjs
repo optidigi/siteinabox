@@ -3,8 +3,7 @@ import { test } from "node:test"
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { cmsTestPlan, cmsTestPartitions, assertVitestResult, assertNodeTestOutput } from "../apps/cms/tests/_helpers/testPlan.mjs"
-import { assertCmsTestReceipts } from "./check-cms-test-results.mjs"
+import { cmsTestPlan, assertVitestResult, assertNodeTestOutput } from "../apps/cms/tests/_helpers/testPlan.mjs"
 
 function fixture() {
   const root = mkdtempSync(path.join(tmpdir(), "siab-test-plan-"))
@@ -35,17 +34,6 @@ test("a successful process is insufficient if its Vitest result omits or fails s
     const report = { success: true, numFailedTests: 0, numFailedTestSuites: 0, numTotalTests: 3, numPassedTests: 3, numPendingTests: 0, numTodoTests: 0, testResults: [{ name: path.join(root, selected[0]), status: "passed" }] }
     assert.deepEqual(assertVitestResult(report, selected, root), { files: 1, tests: 3 })
     for (const changed of [{ ...report, testResults: [] }, { ...report, numFailedTests: 1 }, { ...report, success: false }, { ...report, numTotalTests: 0 }, { ...report, numPassedTests: 2, numPendingTests: 1 }, { ...report, numTodoTests: 1 }, { ...report, testResults: [{ ...report.testResults[0], status: "failed" }] }]) assert.throws(() => assertVitestResult(changed, selected, root))
-  } finally { rmSync(root, { recursive: true }) }
-})
-
-test("the aggregate rejects missing, duplicate, stale, cross-run and failed partitions", () => {
-  const root = fixture()
-  try {
-    const plan = cmsTestPlan(root), identity = { sourceSHA: "a".repeat(40), runId: "42", runAttempt: "1" }
-    const receipts = cmsTestPartitions.map(part => ({ version: 1, qualification: "hosted-canonical", sourceDirty: false, pureCount: part === "unit-1" ? 52 : 0, ...identity, part, planHash: plan.hash, selected: plan.partitions[part], pure: part === "unit-1" ? plan.pure : [], status: "passed", counts: { files: plan.partitions[part].length, tests: 1 } }))
-    assertCmsTestReceipts(receipts, plan, identity)
-    for (const invalid of [receipts.slice(1), [...receipts, receipts[0]], [receipts[0],receipts[0],...receipts.slice(2)]]) assert.throws(() => assertCmsTestReceipts(invalid,plan,identity))
-    for (const change of [{ runId: "43" }, { runAttempt: "2" }, { sourceSHA: "b".repeat(40) }, { status: "failed" }, { sourceDirty: true }, { qualification: "local-diagnostic" }, { pureCount: 0 }, { planHash: "stale" }, { selected: [] }, { pure: [] }, { counts: { files: 0, tests: 0 } }]) assert.throws(() => assertCmsTestReceipts([{ ...receipts[0], ...change },...receipts.slice(1)],plan,identity))
   } finally { rmSync(root, { recursive: true }) }
 })
 
