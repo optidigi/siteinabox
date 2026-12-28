@@ -43,6 +43,7 @@ permissions:
 concurrency:
   group: release
   cancel-in-progress: false
+  queue: max # a scheduled run must not replace a waiting rollback
 
 env:
   # Every image of this app, all built from one commit. They are released together.
@@ -55,8 +56,10 @@ env:
     ghcr.io/optidigi/siteinabox-site
   # Tag CI puts on each image for a commit: {sha} = full commit sha.
   COMMIT_TAG: sha-{sha}
-  # Only dependency manifests and lockfiles are eligible for scheduled release.
-  AUTO_PATHS: '^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|(apps|packages)/[^/]+/package\.json)$'
+  # What Renovate may change in a scheduled release: packages, base images, Node.js and Actions. Left out on
+  # purpose: ops/postgres (a database image needs a person, see docs/runbooks/image-publication.md).
+  # Packages that own database tables also need a person; the select step compares them in the lockfile.
+  AUTO_PATHS: '^(\.nvmrc|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|(apps|packages)/[^/]+/package\.json|apps/[^/]+/Dockerfile|ops/(cloudflared|exchange-worker)/Dockerfile|\.github/(workflows|actions/[^/]+)/[^/]+)$'
 
 jobs:
   release:
@@ -105,12 +108,21 @@ jobs:
             while IFS= read -r author; do
               [[ $author == "$renovate" ]] || { say "Not only Renovate updates since ${prev:0:7}: release by hand."; return 1; }
             done < "$RUNNER_TEMP/authors"
+            # Co-authors count too: someone who fixes code in a Renovate pull request is one.
+            git log --format=%B "$prev..$commit" > "$RUNNER_TEMP/messages" || exit 1
+            people=$(grep -ai 'co-authored-by:' "$RUNNER_TEMP/messages" | grep -aivFx "co-authored-by: renovate[bot] <$renovate>" || true)
+            [[ -z $people ]] || { say "Someone else co-wrote an update since ${prev:0:7}: release by hand."; return 1; }
 
             # Inspect every changed path, including deletions and both sides of renames.
             git diff --no-renames --name-only -z "$prev" "$commit" > "$RUNNER_TEMP/changed" || exit 1
             while IFS= read -r -d '' path; do
-              [[ $path =~ $AUTO_PATHS ]] || { say "Outside the dependency file allowlist: release by hand."; return 1; }
+              [[ $path =~ $AUTO_PATHS ]] || { say "$path is not a file scheduled releases may change: release by hand."; return 1; }
             done < "$RUNNER_TEMP/changed"
+            # Packages that own or migrate database tables, at the versions the lockfile really installs.
+            core() { git show "$1:pnpm-lock.yaml" | grep -oE "^  '?(payload|@payloadcms/[^@]+|pg|drizzle[^@]*|better-auth|@better-auth/[^@]+)@[^(:']+" | tr -d " '" | sort -u; }
+            before=$(core "$prev") || exit 1
+            after=$(core "$commit") || exit 1
+            [[ $before == "$after" ]] || { say "A package that owns database tables changed ($(sort <<<"$before"$'\n'"$after" | uniq -u | paste -sd ' ')): release by hand."; return 1; }
             # Every check on the commit must have finished green (this release job and the weekly report excluded).
             not_green=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs" \
               --jq ".check_runs[] | select(.name != \"$GITHUB_JOB\" and .name != \"stable-report\") | select(.status != \"completed\" or (.conclusion | IN(\"success\",\"skipped\",\"neutral\") | not)) | .name") || exit 1
@@ -230,11 +242,11 @@ jobs:
           node scripts/qualified-release.mjs "$commit" > m/verified.json
           jq -se --arg sha "$commit" 'length == 1 and .[0].sha == $sha' m/verified.json >/dev/null
           jq -r '"Verified CI run \(.ci), attempt \(.attempt), publication \(.publication), attempt \(.publicationAttempt)."' m/verified.json >> "$GITHUB_STEP_SUMMARY"
+          unpaused=
           if (( !auto )) && [[ $commit != "$(git rev-parse origin/main)" ]]; then
             # Only its existence matters. On main, because GitHub refuses this token a tag on a commit
-            # whose workflow files differ from main's.
-            git fetch -q origin main
-            git push -fq origin origin/main:refs/tags/release-hold
+            # whose workflow files differ from main's. A rollback goes ahead without it, but ends red.
+            { git fetch -q origin main && git push -fq origin origin/main:refs/tags/release-hold; } || unpaused=1
           fi
           i=0
           for image in $IMAGES; do
@@ -254,3 +266,4 @@ jobs:
           fi
           say "Released $commit as :stable$( ((auto)) && echo ' (automatic: Renovate updates only)'). The server deploys it, normally within 10 minutes:"
           sed 's/^/- /' released >> "$GITHUB_STEP_SUMMARY"
+          [[ -z $unpaused ]] || { say "::error::Released, but automatic releases are not paused and could undo it. Pause them now: git fetch origin main && git push -f origin origin/main:refs/tags/release-hold"; exit 1; }

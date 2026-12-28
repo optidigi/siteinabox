@@ -1,98 +1,16 @@
 {
-  "schemaVersion": 2,
-  "checkedAt": "2026-12-01",
-  "evidenceKind": "reviewed identities Renovate cannot maintain (vendor and verification-only images, allowed Actions); not deployment approval or completed verification",
+  "about": "Pins Renovate must not move: the old PostgreSQL that the upgrade rehearsal starts from, and the CI build tool. All other images are pinned only where they are used; scripts/infrastructure-images.mjs reads them from there.",
   "verificationPlatform": "linux/amd64",
   "images": {
     "postgres-rehearsal-baseline": {
       "version": "18.4",
       "reference": "docker.io/library/postgres:18.4-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15",
-      "platforms": [
-        {
-          "digest": "sha256:b6a16ed0eb96e2c362811f7eeb951eac8b459e7b40be4149ea5444aa7c65569b",
-          "platform": {
-            "architecture": "amd64",
-            "os": "linux"
-          }
-        },
-        {
-          "digest": "sha256:bf2c57dd1e9192c65374fe57d3ae3a113e04389d2e844acdf784f3dabbe6e427",
-          "platform": {
-            "architecture": "arm",
-            "os": "linux",
-            "variant": "v6"
-          }
-        },
-        {
-          "digest": "sha256:d87c01d266080e30e1be2f313a8cad6c85bf9cdd8dac272e08399844c1d8f072",
-          "platform": {
-            "architecture": "arm",
-            "os": "linux",
-            "variant": "v7"
-          }
-        },
-        {
-          "digest": "sha256:122c9942437efcbbb8d595fc578dee7d26ee1543c2a8634d183adfa4a1e55b4d",
-          "platform": {
-            "architecture": "arm64",
-            "os": "linux",
-            "variant": "v8"
-          }
-        },
-        {
-          "digest": "sha256:bbf8ecc4093dbbaacfc9d62548ca728d33d6d5a6ad236017b6c611e32b5d7cfb",
-          "platform": {
-            "architecture": "386",
-            "os": "linux"
-          }
-        },
-        {
-          "digest": "sha256:69145b64e86b67baa17b129a0be7e9aadf9abb54d636152930f435aab85129f8",
-          "platform": {
-            "architecture": "ppc64le",
-            "os": "linux"
-          }
-        },
-        {
-          "digest": "sha256:4788c9760e849c82598428bb23045e9ba6a4aba529994232f4032227c0413493",
-          "platform": {
-            "architecture": "riscv64",
-            "os": "linux"
-          }
-        },
-        {
-          "digest": "sha256:b12c1eead46b0baceff387df7d8a79423494db35fa9a2e3d326718b5879c1d42",
-          "platform": {
-            "architecture": "s390x",
-            "os": "linux"
-          }
-        }
-      ],
       "verificationOnly": true
     }
   },
-  "actions": [
-    "actions/cache",
-    "actions/checkout",
-    "actions/download-artifact",
-    "actions/setup-node",
-    "actions/upload-artifact",
-    "pnpm/action-setup"
-  ],
-  "deferred": [
-    {
-      "component": "PostgreSQL",
-      "version": "19rc1",
-      "reason": "prerelease; 18.6 is current stable, no data-directory major change authorized",
-      "recheck": "official stable release and separately assessed major migration requirement"
-    }
-  ],
   "ciBuildkit": {
     "version": "0.34.1",
     "reference": "docker.io/moby/buildkit:v0.34.1@sha256:99368f3e46177c6405b9740e4461d91cee004128daeecca78d4ceac50ec1da5c",
-    "verificationOnly": true,
-    "releaseUrl": "https://github.com/moby/buildkit/releases/tag/v0.34.1",
-    "publishedAt": "2026-10-20T22:04:56Z"
-  },
-  "renovateManaged": "Base images (node, postgres, nginx, docker/dockerfile, cloudflared, CI Playwright) and Action commits are pinned only where they are used; Renovate updates them and scripts/infrastructure-images.mjs reads them from there."
+    "verificationOnly": true
+  }
 }

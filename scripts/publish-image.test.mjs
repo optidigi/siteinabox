@@ -15,7 +15,7 @@ test("publication accepts only main workflow runs with an exact source and run",
 })
 
 const verification = { id: 42, run_attempt: 1, head_sha: sha, head_branch: "main", event: "push", status: "completed", conclusion: "success", path: ".github/workflows/ci.yml" }
-const jobs = [{ name: "package-quality", status: "completed", conclusion: "success" }]
+const jobs = ["package-quality", "required-ci"].map((name) => ({ name, conclusion: "success" }))
 
 test("publication accepts only the archive this CI run verified for this commit", () => {
   const receipt = { application: "cms", sourceSHA: sha, tag: "siab-verify-deadbeef-" + sha + ":cms",
@@ -30,15 +30,15 @@ test("publication accepts only the archive this CI run verified for this commit"
 })
 
 test("publication requires the selected main ci run and every exact-source canonical CI job", () => {
-  assertVerifiedSource(request, verification, jobs, ["package-quality"])
-  assertVerifiedSource(request, { ...verification, event: "workflow_dispatch" }, jobs, ["package-quality"])
+  assertVerifiedSource(request, verification, jobs)
+  assertVerifiedSource(request, { ...verification, event: "workflow_dispatch" }, jobs)
   for (const change of [{ id: 43 }, { head_sha: "b".repeat(40) }, { head_branch: "feature" }, { event: "pull_request" },
     { conclusion: "failure" }, { status: "in_progress" }, { path: ".github/workflows/other.yml" }]) {
-    assert.throws(() => assertVerifiedSource(request, { ...verification, ...change }, jobs, ["package-quality"]))
+    assert.throws(() => assertVerifiedSource(request, { ...verification, ...change }, jobs))
   }
-  assert.throws(() => assertVerifiedSource(request, verification, [], ["package-quality"]))
-  assert.throws(() => assertVerifiedSource(request, verification, jobs, []))
+  assert.throws(() => assertVerifiedSource(request, verification, []))
+  assert.throws(() => assertVerifiedSource(request, verification, [jobs[0]]))
   for (const conclusion of ["skipped", "cancelled", "failure", null]) {
-    assert.throws(() => assertVerifiedSource(request, verification, [{ ...jobs[0], conclusion }], ["package-quality"]))
+    assert.throws(() => assertVerifiedSource(request, verification, [{ ...jobs[0], conclusion }, jobs[1]]))
   }
 })

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 
-// Reviewed facts Renovate cannot maintain (the rehearsal baseline, BuildKit, the allowed Action list) live in docs/infrastructure-images.json. Renovate-managed base
+// Reviewed facts Renovate cannot maintain (the rehearsal baseline and BuildKit) live in docs/infrastructure-images.json. Renovate-managed base
 // images are read from the file that pins them, so a Renovate update needs no second, hand-edited
 // copy; the contract test checks that every other copy agrees with these canonical pins.
 const read = (file) => readFileSync(new URL("../" + file, import.meta.url), "utf8")

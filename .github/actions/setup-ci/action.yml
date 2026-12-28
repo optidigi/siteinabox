@@ -4,9 +4,6 @@ inputs:
   dependencies:
     description: Install frozen workspace dependencies and enable pnpm caching.
     default: "true"
-  cache:
-    description: Restore and save dependency inputs; false for controlled cold runs.
-    default: "true"
   dns-tools:
     description: Install authoritative DNS tools in the CMS browser container.
     default: "false"
@@ -17,21 +14,19 @@ runs:
       shell: bash
       env:
         INSTALL_DEPENDENCIES: ${{ inputs.dependencies }}
-        ENABLE_CACHE: ${{ inputs.cache }}
         INSTALL_DNS_TOOLS: ${{ inputs.dns-tools }}
       run: |
         case "$INSTALL_DEPENDENCIES:$INSTALL_DNS_TOOLS" in
           true:true|true:false|false:false) ;;
           *) echo "Unsupported CI setup options" >&2; exit 1 ;;
         esac
-        case "$ENABLE_CACHE" in true|false) ;; *) exit 1 ;; esac
         git config --global --add safe.directory "$GITHUB_WORKSPACE"
     - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       if: inputs.dependencies == 'true'
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version-file: .nvmrc
-        cache: ${{ inputs.dependencies == 'true' && inputs.cache == 'true' && 'pnpm' || '' }}
+        cache: ${{ inputs.dependencies == 'true' && 'pnpm' || '' }}
         cache-dependency-path: pnpm-lock.yaml
         package-manager-cache: false
     - name: Install frozen workspace dependencies

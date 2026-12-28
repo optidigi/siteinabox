@@ -46,7 +46,7 @@ review against the policy here. Directory-wide exclusions are not allowed.
 
 These tiers govern implementation and local verification. Routine self-review
 does not waive the delivery requirement: every PR receives independent Standards
-and Spec review under [protected delivery](runbooks/protected-delivery.md).
+and Spec review before it merges.
 Follow-ups carry unchanged coverage forward and inspect the new delta, affected
 callers and unresolved findings; they do not automatically repeat the full review.
 

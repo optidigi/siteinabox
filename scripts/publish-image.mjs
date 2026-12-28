@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
-import { expectedHostedJobs } from "./check-required-ci.mjs"
 import { imageApplications, sha256File } from "./image-artifact.mjs"
 
 // Publishes every image of one green main CI run as ghcr.io/<owner>/siteinabox-<image>:sha-<commit>
@@ -22,13 +21,14 @@ export function assertPublicationRequest({ event, ref, sha, verificationRunId })
   }
 }
 
-export function assertVerifiedSource(request, verification, jobs, expectedJobs) {
+export function assertVerifiedSource(request, verification, jobs) {
   if (verification?.head_sha !== request.sha || verification.head_branch !== "main" ||
       !["push", "workflow_dispatch"].includes(verification.event) || verification.status !== "completed" ||
       verification.conclusion !== "success" || verification.path !== ".github/workflows/ci.yml" ||
       String(verification.id) !== request.verificationRunId ||
-      !expectedJobs.length || jobs.length !== expectedJobs.length ||
-      !expectedJobs.every((name) => jobs.some((job) => job.name === name && job.status === "completed" && job.conclusion === "success"))) {
+      // required-ci fails unless every other job succeeded, so skipped work cannot pass either.
+      !jobs.some((job) => job.name === "required-ci" && job.conclusion === "success") ||
+      jobs.some((job) => job.conclusion !== "success")) {
     throw new Error("Publication requires a successful exact-source main ci.yml run with every canonical job green; missing/skipped/cancelled work is not green")
   }
 }
@@ -58,8 +58,7 @@ async function verifiedRequest({ api }) {
   // The trusted workflow runs from main; the candidate must be part of it.
   execFileSync("git", ["merge-base", "--is-ancestor", request.sha, "HEAD"])
   const jobs = api("/actions/runs/" + verification.id + "/jobs?per_page=100", true).flatMap((page) => page.jobs)
-  const matrix = JSON.parse(await readFile(new URL("../docs/verification-matrix.json", import.meta.url), "utf8"))
-  assertVerifiedSource(request, verification, jobs, expectedHostedJobs(matrix))
+  assertVerifiedSource(request, verification, jobs)
   return { request, verification }
 }
 

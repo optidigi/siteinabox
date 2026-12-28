@@ -4,11 +4,11 @@ import path from "node:path"
 
 export const cmsTestInclude = ["tests/**/*.test.ts", "tests/**/*.integration.test.ts", "tests/**/*.test.tsx"]
 export const cmsTestExclude = ["tests/e2e/**"]
-export const cmsTestPartitions = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../../../docs/verification-matrix.json"), "utf8")).cmsTestPartitions
+export const cmsTestPartitions = ["unit-1", "unit-2", "integration-1", "integration-2"]
 const historicalTimings = JSON.parse(readFileSync(new URL("./timings.json", import.meta.url), "utf8"))
 export const digest = value => createHash("sha256").update(value).digest("hex")
 
-/** A single inventory for Vitest, the shard driver and aggregate admission. */
+/** A single inventory for Vitest and the shard driver; ci.yml runs one job per partition. */
 export function cmsTestPlan(root, timings = historicalTimings) {
   const files = [...new Set(globSync(cmsTestInclude, { cwd: root, exclude: cmsTestExclude }))].map(file => file.replaceAll("\\", "/")).sort()
   const pure = [...globSync("tests/pure/**/*.test.mts", { cwd: root })].sort()
