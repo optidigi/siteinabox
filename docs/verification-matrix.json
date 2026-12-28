@@ -19,7 +19,7 @@
       "workflow-path-matrix",
       "cms-test-guard",
       "publication-check",
-      "dependency-policy",
+      "security-scan-policy",
       "required-ci-policy",
       "cms-posthog-privacy"
     ],
@@ -36,8 +36,7 @@
       "workflow-path-matrix",
       "cms-test-guard",
       "publication-check",
-      "dependency-policy",
-      "dependency-inventory",
+      "security-scan-policy",
       "contracts-test",
       "site-renderer-test",
       "legal-check",
@@ -74,7 +73,6 @@
       "image-site",
       "cms-posthog-privacy",
       "cms-test-plan",
-      "image-security",
       "browser-runtime-cms",
       "browser-runtime-landing",
       "browser-runtime-renderer",
@@ -105,7 +103,7 @@
       "workflow-path-matrix",
       "cms-test-guard",
       "publication-check",
-      "dependency-policy",
+      "security-scan-policy",
       "required-ci-policy",
       "cms-posthog-privacy"
     ],
@@ -792,32 +790,16 @@
       "risk": "high"
     },
     {
-      "id": "dependency-policy",
-      "command": "pnpm dependency:policy:test",
+      "id": "security-scan-policy",
+      "command": "pnpm security:test",
       "run": [
         "pnpm",
-        "dependency:policy:test"
+        "security:test"
       ],
       "owner": "repository",
       "ciJob": "package-quality",
       "prerequisites": [
         "pnpm install --frozen-lockfile"
-      ],
-      "risk": "high"
-    },
-    {
-      "id": "dependency-inventory",
-      "command": "pnpm dependency:check",
-      "run": [
-        "pnpm",
-        "dependency:check"
-      ],
-      "owner": "repository",
-      "ciJob": "package-quality",
-      "prerequisites": [
-        "exact .nvmrc Node LTS and packageManager pnpm",
-        "current reviewed dependency policy",
-        "primary advisory/registry access through configured gh and HTTPS"
       ],
       "risk": "high"
     },
@@ -935,24 +917,6 @@
       "ciJob": "cms-quality",
       "prerequisites": [
         "Frozen dependencies"
-      ],
-      "risk": "high"
-    },
-    {
-      "id": "image-security",
-      "command": "node scripts/check-dependency-security.mjs --source-evidence artifacts/dependency-source/dependency-source.json --images artifacts/ci-images",
-      "run": [
-        "node",
-        "scripts/check-dependency-security.mjs",
-        "--source-evidence",
-        "artifacts/dependency-source/dependency-source.json",
-        "--images",
-        "artifacts/ci-images"
-      ],
-      "owner": "repository",
-      "ciJob": "image-security",
-      "prerequisites": [
-        "Current-run source and all packaged-image evidence"
       ],
       "risk": "high"
     },
@@ -1081,11 +1045,6 @@
     ],
     "cms-test": [
       "cms-tests"
-    ],
-    "image-security": [
-      "package-quality",
-      "image-verification",
-      "exchange-worker"
     ],
     "image-verification": [
       "package-quality"

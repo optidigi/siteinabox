@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import { setTimeout as delay } from "node:timers/promises"
 import { mkdtemp, writeFile, chmod, rm } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { tmpdir } from "node:os"
@@ -58,6 +59,32 @@ export async function verifyTunnelOffline({ binary, image = infrastructure.image
     return { cloudflared: pin.version, image: binary ? null : image, networkNone: !binary, offlineCommandsOnly: true, targets }
   } finally {
     await rm(directory, { recursive: true, force: true })
+  }
+}
+
+/** Everything production relies on: runs as the token file's owner, routes as the CMS configures it,
+ *  starts under the Compose hardening, answers the Compose health command and stops cleanly. */
+export async function verifyTunnelImage({ docker, image, name }) {
+  const config = JSON.parse(docker(["image", "inspect", image], true))[0]
+  if (config.Architecture !== "amd64" || config.Config.User !== "1000:1000") throw new Error("Tunnel image must be amd64 and run as 1000:1000")
+  await verifyTunnelOffline({ image })
+  const token = Buffer.from(JSON.stringify({ a: "synthetic-offline-account", s: Buffer.alloc(32).toString("base64"), t: "00000000-0000-4000-8000-000000000001" })).toString("base64")
+  docker(["run", "--detach", "--name", name, "--network", "none", "--read-only", "--tmpfs", "/tmp", "--cap-drop", "ALL", "--security-opt", "no-new-privileges:true",
+    "--log-opt", "max-size=1m", image, "tunnel", "--no-autoupdate", "--edge", "127.0.0.1:7844", "--protocol", "http2", "--metrics", "127.0.0.1:2000", "--grace-period", "1s", "run", "--token", token], true)
+  try {
+    // Offline the tunnel can never be ready, but the health command must reach the metrics server and say so.
+    let answer = ""
+    for (let attempt = 0; attempt < 30 && !/status code 503/.test(answer); attempt++) {
+      await delay(500)
+      const probe = spawnSync("docker", ["exec", name, "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"], { encoding: "utf8", timeout: 10000 })
+      answer = (probe.stdout ?? "") + (probe.stderr ?? "")
+    }
+    if (!/status code 503/.test(answer)) throw new Error("Tunnel health command did not reach the metrics server: " + answer.slice(-500))
+    docker(["stop", "--timeout", "10", name], true)
+    const exit = docker(["inspect", "--format", "{{.State.ExitCode}}", name], true).trim()
+    if (exit !== "0") throw new Error("Tunnel did not stop cleanly: exit " + exit)
+  } finally {
+    docker(["rm", "--force", name], true)
   }
 }
 

@@ -1,0 +1,15 @@
+# Waived findings (Trivy ignore file). Each entry needs a checked reason (statement) and an expiry of at
+# most 30 days; after that date it blocks releases again. Rules: docs/dependency-security.md.
+vulnerabilities:
+  - id: CVE-2026-128145
+    purls: ["pkg:nuget/System.Text.Json@10.0.12"]
+    expired_at: 2027-01-27
+    statement: Unused copy inside the Exchange module (3.11.1 is the newest). PowerShell's own fixed copy is the one that loads; Test-HostAssemblies.ps1 proves it in every CI run.
+  - id: CVE-2026-136570
+    purls: ["pkg:nuget/System.Text.Json@10.0.12"]
+    expired_at: 2027-01-27
+    statement: Unused copy inside the Exchange module (3.11.1 is the newest). PowerShell's own fixed copy is the one that loads; Test-HostAssemblies.ps1 proves it in every CI run.
+  - id: CVE-2026-128145
+    purls: ["pkg:nuget/Microsoft.Bcl.Cryptography@10.0.13"]
+    expired_at: 2027-01-27
+    statement: This copy does load, and no newer Exchange module exists. Denial of service only; the worker is on a private network, accepts jobs only from the CMS with a shared secret, and otherwise reads Microsoft's own responses.

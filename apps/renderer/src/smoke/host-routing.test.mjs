@@ -7,7 +7,6 @@ import { join } from "node:path"
 import test from "node:test"
 
 import {
-  astroCli,
   assertHostRouting,
   assertStubCmsSnapshots,
   closeServer,
@@ -17,6 +16,7 @@ import {
   TEST_RENDERER_ORIGIN_SECRET,
   waitForRenderer,
 } from "./host-routing-harness.mjs"
+import { astroCli } from "./astro-cli.mjs"
 
 async function stopChild(child) {
   if (child.exitCode !== null) return

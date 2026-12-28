@@ -9,9 +9,8 @@ six contexts; `required-ci` requires every internal job and image variant.
 
 ## Execution graph
 
-- Quality, four test partitions, CMS browser, landing, renderer and image jobs
-  start independently, except packaged image verification consumes the fresh
-  package-quality publisher receipt. `cms-quality` validates the complete test inventory and
+- Quality, four test partitions, CMS browser, landing and renderer jobs
+  start independently; image jobs start after package-quality. `cms-quality` validates the complete test inventory and
   Payload configuration imports; these produce no shared artifact and do not
   gate unrelated work. All remain required by the final aggregate.
 - `.github/actions/setup-ci` owns the exact Node/pnpm setup, frozen installation
@@ -39,11 +38,9 @@ six contexts; `required-ci` requires every internal job and image variant.
   sequential within their owning job; shared database/build output is never
   concurrently mutated.
 - Every source receives actual CMS/renderer/site image builds and packaged
-  startup/native/scanner checks. PostgreSQL rehearsals wait for a successful TCP
+  startup checks and a [security scan](../dependency-security.md). PostgreSQL rehearsals wait for a successful TCP
 query against the actual target database; temporary entrypoint socket readiness
-is insufficient. `image-security` surfaces image advisory failures
-  as soon as the source/image inputs are ready. The final aggregate still verifies
-  every job, source/run/attempt, raw report, native assessment and image identity.
+is insufficient. The final aggregate requires every job to have succeeded.
 
 ## Shared workflow policy
 
@@ -53,8 +50,8 @@ call it rather than repeating source fragments. A pinned development-only YAML
 parser validates structure, duplicate keys and aliases; human labels, indentation
 and key order are not policy. Negative tests retain skipped verification,
 untrusted triggers, registry writes and unsafe archive conditions. Static checks
-run in package quality; native receipt aggregation checks their required job
-result and exact-source artifacts without installing the YAML parser.
+run in package quality; the final aggregate checks their job
+result without installing the YAML parser.
 
 The independent `exchange-worker` job builds the fourth image and runs the
 actual offline PowerShell command contract plus authenticated HTTP health and
@@ -90,21 +87,11 @@ Caches accelerate inputs only. Every test and packaged smoke still executes.
   builder and pinned BuildKit image. No registry login/cache export is used.
   Cache directories cannot be symlinks; malformed indexes are cache misses.
   The owned builder and disposable resources are cleaned up after verification.
-- Image jobs consume the same current-run source receipt's reviewed scanner
-  release and selected asset digests. Source/run/attempt, age and current input
-  hashes are checked before use. Missing/malformed/stale evidence never supplies
-  a fallback success; standalone operations still perform the live primary read.
-  This real data dependency replaces repeated API metadata reads that failed on
-  GitHub shared-runner quota and authenticated organization IP restrictions.
-- Trivy tool/database caches do not skip current publisher eligibility, checksum,
-  scanner version or advisory freshness checks. The scanner refreshes its database
-  under the existing policy on every verification invocation.
 
 Per-partition receipts record file/case counts and elapsed time. Image receipts
-separate build, packaged smoke, archive/hash, application inventory and
-infrastructure inventory. The aggregate retains these and renders a job summary.
+separate build, packaged smoke and archive time. The aggregate retains these and renders a job summary.
 Compare cold/warm end-to-end critical path and runner-seconds; do not infer savings
-from cache presence alone. Existing advisory/native blockers remain blockers.
+from cache presence alone.
 
 ## Refresh scheduling estimates
 
@@ -126,10 +113,10 @@ Use fresh hosted results to check whether the estimate actually balances work.
 
 On the same unchanging non-main branch, dispatch canonical `ci.yml` sequentially
 with `cache-mode=cold`, then `normal`, then `normal` again. The cold mode disables
-pnpm, Next, V8, BuildKit and scanner cache restore/save. Both modes use the same
+pnpm, Next, V8 and BuildKit cache restore/save. Both modes use the same
 fresh owned, digest-pinned BuildKit builder; image receipts record its identity
 and cache setting, and the comparison rejects a builder change. It retains every
-qualification step and advisory refresh. It measures repository-managed cache
+qualification step. It measures repository-managed cache
 inputs, not a guaranteed uncached GitHub host or container registry. The first
 normal run seeds caches; inspect its logs and the repeat's cache logs before
 calling the repeat warm. Never dispatch these measurements on main: trusted main
@@ -153,8 +140,8 @@ it neither dispatches workflows nor supplies publication clearance.
 Canonical CI is the sole push-triggered main image and promotion-archive
 producer. Scheduled/manual `dependency-security.yml` does not rebuild: it scans
 the published `:stable` images and reports findings in one tracking issue
-([dependency security](../dependency-security.md#where-each-check-runs)); it is
-not a promotion source. PR runs retain JSON/raw scanner evidence. Only trusted main runs retain `image-cms`, `image-renderer` and
+([dependency security](../dependency-security.md#what-blocks-where)); it is
+not a promotion source. Only trusted main runs retain `image-cms`, `image-renderer` and
 `image-site` TAR archives for seven days. Landing receives the existing public
 analytics build token only on trusted main; synthetic-input archives remain
 unpublishable. Removing the three duplicate archive producers does not publish

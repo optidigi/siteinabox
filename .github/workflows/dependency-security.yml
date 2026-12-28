@@ -2,7 +2,7 @@ name: dependency-security
 
 # Weekly report on what production runs: the :stable images in GHCR (scanned as published, never
 # rebuilt) and the dependencies of the commit they were built from (the `stable` git tag). Opens or
-# updates one tracking issue while anything blocks or needs attention, and closes it when clean.
+# updates one tracking issue while anything in it would block a release, and closes it when clean.
 # It never fails on findings; see docs/dependency-security.md.
 on:
   schedule:
@@ -30,31 +30,36 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Select the released commit
+      - name: Find what production runs
         id: stable
         run: |
           set -euo pipefail
-          commit=$(git rev-parse 'refs/tags/stable^{commit}')
-          { echo "commit=$commit"; echo "node=$(git show "$commit:.nvmrc")"; } >> "$GITHUB_OUTPUT"
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+          mkdir -p artifacts/candidate
+          git show 'refs/tags/stable:pnpm-lock.yaml' > artifacts/candidate/pnpm-lock.yaml
+          targets=artifacts/candidate/pnpm-lock.yaml
+          for app in cms exchange-worker postgres cloudflared renderer site; do targets+=" ghcr.io/optidigi/siteinabox-$app:stable"; done
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+      - name: Scan it with the release rules
+        id: scan
+        continue-on-error: true
+        uses: ./.github/actions/security-scan
         with:
-          node-version: ${{ steps.stable.outputs.node }}
-      - name: Scan the :stable images and the released commit's dependencies
+          level: release
+          targets: ${{ steps.stable.outputs.targets }}
+      - name: Count the findings
         id: report
-        env:
-          COMMIT: ${{ steps.stable.outputs.commit }}
-        run: node scripts/check-dependency-security.mjs --mode report --candidate "$COMMIT" --registry-tag stable
-      - name: Retain the report
+        run: |
+          set -euo pipefail
+          # Seven complete reports, or this run says nothing about production.
+          files=(artifacts/security/*.findings.json)
+          ((${#files[@]} == 7)) || { echo "Not everything could be scanned." >&2; exit 1; }
+          echo "attention=$(jq -s '[.[][] | select(.effect | startswith("BLOCKS"))] | length' "${files[@]}")" >> "$GITHUB_OUTPUT"
+      - name: Keep the scan report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dependency-stable-report
-          path: |
-            artifacts/dependency-readiness.json
-            artifacts/dependency-report.md
-            artifacts/dependency-source.json
-            artifacts/dependency-registry-*/*.json
+          name: security-scan
+          path: artifacts/security
           if-no-files-found: ignore
           retention-days: 30
       - name: Open, update or close the tracking issue
@@ -67,7 +72,7 @@ jobs:
           number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title --jq "map(select(.title == \"$title\")) | first | .number // empty")
           if (( ATTENTION > 0 )); then
             { echo "Updated by the weekly [dependency-security run]($RUN_URL). Edit nothing here: the next run replaces this text."; echo
-              head -c 60000 artifacts/dependency-report.md; } > "$RUNNER_TEMP/issue.md"
+              head -c 60000 artifacts/security/report.md; } > "$RUNNER_TEMP/issue.md"
             if [[ -n $number ]]; then
               gh issue edit "$number" --body-file "$RUNNER_TEMP/issue.md"
               gh issue comment "$number" --body "Still needs attention: $ATTENTION finding(s) in the [weekly scan]($RUN_URL)."
@@ -75,5 +80,5 @@ jobs:
               gh issue create --title "$title" --body-file "$RUNNER_TEMP/issue.md"
             fi
           elif [[ -n $number ]]; then
-            gh issue close "$number" --comment "The [weekly scan]($RUN_URL) of :stable found nothing that blocks or needs attention."
+            gh issue close "$number" --comment "The [weekly scan]($RUN_URL) of :stable found nothing that blocks a release."
           fi

@@ -273,11 +273,11 @@ React/React DOM singleton identity must remain exact across consumers.
 
 ## Infrastructure identities
 
-Base images (Node, PostgreSQL, Nginx, `docker/dockerfile`, Go builder, CI
-Playwright) and Action commits are pinned once where they are used, by digest or
-commit; Renovate updates them in one daily PR and `scripts/infrastructure-images.mjs`
+Base images (Node, PostgreSQL, Nginx, cloudflared, `docker/dockerfile`, CI
+Playwright, Trivy) and Action commits are pinned once where they are used, by digest or
+commit; Renovate updates them (PostgreSQL in its own PR, never merged automatically) and `scripts/infrastructure-images.mjs`
 reads them from there. [The reviewed inventory](infrastructure-images.json) keeps
-only what Renovate cannot maintain: vendor cloudflared trust facts, the PostgreSQL
+only what Renovate cannot maintain: the PostgreSQL
 rehearsal baseline, BuildKit and the allowed Actions. `pnpm infrastructure:check`
 checks that every copy of a pin agrees. It does not authorize a
 deployment or attest unexecuted image tests. All six workflows retain their event,
@@ -420,12 +420,10 @@ pnpm check:toolchain
 release-age exclusions should be removed one coherent group at a time, with a
 separate rollbackable PR and an explicit lockfile diff.
 
-## Current release evidence
+## Current release rules
 
-The [dependency evidence contract](dependency-security.md) and its reviewed JSON
-record own current full/production, publisher and shipped native/OS dispositions.
+[Dependency and release security](dependency-security.md) owns what blocks CI and releases.
 Earlier audit totals above are dated milestone evidence, not present clearance.
 Vitest 4.1.12 keeps the qualified runner major while patching the known mocker
 issue; CMS Vite 8.3.4 aligns the already qualified Vite group. Root peer/native
-permissions and release-age policy remain in force. Unknown or unresolved risk
-blocks release; an inventory pass cannot approve a constraint or deployment.
+permissions and release-age policy remain in force.

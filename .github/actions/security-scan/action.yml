@@ -1,0 +1,27 @@
+name: Security scan
+description: Runs scripts/security-scan.sh with the Trivy version pinned in the Dockerfile next to this file
+inputs:
+  level:
+    description: ci or release (see docs/dependency-security.md)
+    required: true
+  targets:
+    description: Space-separated pnpm-lock.yaml files, image archives (globs allowed) or registry references
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        LEVEL: ${{ inputs.level }}
+        TARGETS: ${{ inputs.targets }}
+      run: |
+        set -euo pipefail
+        image=$(sed -n 's/^FROM //p' .github/actions/security-scan/Dockerfile)
+        container=$(docker create "$image")
+        mkdir -p "$RUNNER_TEMP/trivy"
+        docker cp "$container:/usr/local/bin/trivy" "$RUNNER_TEMP/trivy/trivy"
+        docker rm "$container" >/dev/null
+        export PATH="$RUNNER_TEMP/trivy:$PATH"
+        # Unquoted on purpose: split the list and expand globs.
+        # shellcheck disable=SC2086
+        scripts/security-scan.sh "$LEVEL" $TARGETS

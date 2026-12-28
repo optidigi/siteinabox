@@ -1,20 +1,38 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>Optidigi/renovate-config"],
+  "extends": [
+    "github>Optidigi/renovate-config"
+  ],
   "packageRules": [
     {
       "description": "Base images and the Node.js version move together in one PR (.nvmrc must match the node image). Each is pinned once where it is used; scripts/infrastructure-images.mjs reads the pins from there, so the PR needs no hand-edited inventory and runs on the shared daily schedule.",
-      "matchDatasources": ["docker", "node-version"],
+      "matchDatasources": [
+        "docker",
+        "node-version"
+      ],
       "groupName": "base images"
     },
     {
+      "description": "The database image is never merged by itself: a new Alpine release changes ICU, which can require REINDEX, and PostgreSQL release notes can ask for the same. Checklist: docs/runbooks/image-publication.md#database-image.",
+      "matchPackageNames": [
+        "postgres"
+      ],
+      "groupName": "database image",
+      "automerge": false
+    },
+    {
       "description": "The CI browser image must carry the same Playwright version as the npm package.",
-      "matchPackageNames": ["playwright", "mcr.microsoft.com/playwright"],
+      "matchPackageNames": [
+        "playwright",
+        "mcr.microsoft.com/playwright"
+      ],
       "groupName": "playwright"
     },
     {
       "description": "Hold TypeScript below 7: astro check (apps/landing) does not support TypeScript 7 yet. Remove this rule once Astro supports TypeScript 7.",
-      "matchPackageNames": ["typescript"],
+      "matchPackageNames": [
+        "typescript"
+      ],
       "allowedVersions": "<7"
     }
   ]

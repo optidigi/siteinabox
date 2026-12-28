@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs"
 
-// Reviewed facts Renovate cannot maintain (vendor cloudflared trust facts, the rehearsal baseline,
-// BuildKit, the allowed Action list) live in docs/infrastructure-images.json. Renovate-managed base
+// Reviewed facts Renovate cannot maintain (the rehearsal baseline, BuildKit, the allowed Action list) live in docs/infrastructure-images.json. Renovate-managed base
 // images are read from the file that pins them, so a Renovate update needs no second, hand-edited
 // copy; the contract test checks that every other copy agrees with these canonical pins.
 const read = (file) => readFileSync(new URL("../" + file, import.meta.url), "utf8")
@@ -11,7 +10,7 @@ export const pinnedBaseImages = {
   postgres: { file: "ops/postgres/Dockerfile", pattern: /^FROM (postgres:\S+)/m, registry: "docker.io/library/" },
   nginx: { file: "apps/landing/Dockerfile", pattern: /^ARG NGINX_VERSION=(\S+)/m, registry: "docker.io/library/nginx:" },
   dockerfile: { file: "apps/cms/Dockerfile", pattern: /^# syntax=(\S+)/m, registry: "docker.io/" },
-  nativeBuilder: { file: "ops/cloudflared/Dockerfile", pattern: /^FROM (golang:\S+)/m, registry: "docker.io/library/" },
+  cloudflared: { file: "ops/cloudflared/Dockerfile", pattern: /^FROM (cloudflare\/cloudflared:\S+)/m, registry: "docker.io/" },
   ciBrowser: { file: ".github/workflows/ci.yml", pattern: /^\s+image: (mcr\.microsoft\.com\/playwright:\S+)/m, registry: "" },
 }
 
@@ -33,8 +32,8 @@ export const infrastructure = {
     postgres: { ...pinned.postgres, verificationOnly: false },
     nginx: { ...pinned.nginx, verificationOnly: false },
     dockerfile: { ...pinned.dockerfile, verificationOnly: false },
+    cloudflared: { ...pinned.cloudflared, verificationOnly: false },
     ...reviewed.images,
   },
-  nativeBuilder: { ...pinned.nativeBuilder, buildOnly: true, verificationOnly: false },
   ciBrowser: { ...pinned.ciBrowser, verificationOnly: true },
 }

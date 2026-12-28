@@ -1,15 +1,13 @@
 import { postgresRehearsalReady } from "./postgres-readiness.mjs"
 import { prepareImageBuildCache } from "./image-build-cache.mjs"
-import { requiredImageAnalysisTypes } from "./dependency-image-evidence.mjs"
 import { execFileSync, spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises"
 import { setTimeout } from "node:timers/promises"
-import { sha256File } from "./image-artifact.mjs"
+import { imageReceipt, sha256File } from "./image-artifact.mjs"
 import { infrastructure } from "./infrastructure-images.mjs"
-import { verifyCloudflaredImage } from "./verify-cloudflared-image.mjs"
+import { verifyTunnelImage } from "./verify-tunnel-offline.mjs"
 import { parseOsRelease } from "./image-platform.mjs"
-import { collectImageDependencies } from "./collect-image-dependencies.mjs"
 
 const app = process.argv[2]
 const application = { cms: "cms", renderer: "renderer", site: "landing" }[app]
@@ -42,7 +40,6 @@ let phaseStarted = verificationStarted
 function docker(args, capture = false) {
   return execFileSync("docker", args, { encoding: "utf8", stdio: capture ? "pipe" : "inherit" })
 }
-
 
 async function health(probe) {
   const deadline = Date.now() + 120000
@@ -80,26 +77,18 @@ try {
   if (cache) await cache.commit()
   timings.buildMs = Math.round(performance.now() - phaseStarted)
   phaseStarted = performance.now()
-  const imageId = docker(["image", "inspect", "--format", "{{.Id}}", image], true).trim()
   const architecture = docker(["image", "inspect", "--format", "{{.Architecture}}", image], true).trim()
   const runtimePlatform = { architecture, ...parseOsRelease(docker(["run", "--rm", "--entrypoint", "cat", image, "/etc/os-release"], true)) }
   if (infrastructure.verificationPlatform !== "linux/" + architecture || runtimePlatform.os !== "alpine" || !runtimePlatform.version) {
     throw new Error("Packaged image differs from the reviewed Linux architecture/Alpine runtime")
   }
-  let postgresRehearsal = null
-  let tunnelVerification = null
-  let nodeLts = null
   if (app !== "site") {
     docker(["run", "--rm", "--network", "none", "--entrypoint", "/bin/sh", image, "-c",
       'for tool in npm npx yarn yarnpkg; do if command -v "$tool" >/dev/null 2>&1; then echo "Unexpected runtime package manager: $tool" >&2; exit 1; fi; done'])
     const node = JSON.parse(docker(["run", "--rm", "--entrypoint", "node", image, "--eval",
-      'console.log(JSON.stringify({version:process.versions.node,lts:process.release.lts||null,uid:process.getuid(),gid:process.getgid(),versions:process.versions}))'], true))
+      'console.log(JSON.stringify({version:process.versions.node,lts:process.release.lts||null,uid:process.getuid(),gid:process.getgid()}))'], true))
     if (node.version !== expectedNode || !node.lts) throw new Error("Packaged Node must match .nvmrc and actually be LTS")
     if (node.uid !== 1000 || node.gid !== 1000) throw new Error("Packaged Node must preserve deployment UID/GID 1000")
-    runtimePlatform.nodeVersions = node.versions
-    runtimePlatform.uid = node.uid
-    runtimePlatform.gid = node.gid
-    nodeLts = node.lts
   }
   if (app === "renderer") {
     const result = spawnSync("pnpm", ["--dir", "apps/renderer", "smoke:packaged-image"], {
@@ -107,12 +96,12 @@ try {
     })
     if (result.error || result.status !== 0) throw new Error("Packaged renderer smoke failed")
   } else if (app === "cms") {
-    tunnelVerification = await verifyCloudflaredImage({ docker, image: cloudflaredImage, sourceSHA: revision, artifactDir, prefix, resourceId })
+    await verifyTunnelImage({ docker, image: cloudflaredImage, name: prefix + "-tunnel" })
     // Load sharp through Next's own dependency context in the actual runner,
     // then process pixels so missing/incompatible native libraries fail here.
     const sharpPin = (await readFile("pnpm-workspace.yaml", "utf8")).match(/^  sharp: "([^"]+)"$/m)?.[1]
     if (!sharpPin) throw new Error("CMS native smoke requires the governed sharp override")
-    const nativeSharp = JSON.parse(docker(["run", "--rm", "--network", "none", "--entrypoint", "node", "--workdir", "/app/apps/cms", image,
+    docker(["run", "--rm", "--network", "none", "--entrypoint", "node", "--workdir", "/app/apps/cms", image,
       "--input-type=module", "--eval", `
         import { createRequire } from "node:module";
         const appRequire = createRequire(process.cwd() + "/server.js");
@@ -123,8 +112,7 @@ try {
           .resize(1, 1).png().toBuffer({ resolveWithObject: true });
         if (info.width !== 1 || info.height !== 1 || info.format !== "png") throw new Error("Packaged native image processing failed");
         console.log(JSON.stringify({ nativeImageSmoke: "passed", versions: sharp.versions, platform: process.platform, arch: process.arch }));
-      `, sharpPin], true))
-    runtimePlatform.sharpVersions = nativeSharp.versions
+      `, sharpPin])
     docker(["network", "create", "--internal", network])
     docker(["volume", "create", "--label", "siteinabox.verification=" + resourceId, dataVolume], true)
     if (docker(["volume", "inspect", "--format", '{{ index .Labels "siteinabox.verification" }}', dataVolume], true).trim() !== resourceId) {
@@ -214,15 +202,11 @@ try {
     })
     await health(cmsHealthy)
     timings.cmsJobsColdStartMs = Math.round(performance.now() - jobsStartupStarted)
-    postgresRehearsal = { lifecycleContract: "passed", logicalRestore: true, from: infrastructure.images["postgres-rehearsal-baseline"].version,
-      to: infrastructure.images.postgres.version, populatedDataPreserved: true, schemaPreserved: true,
-      migrationHistoryPreserved: true, gracefulDatabaseStop: true, actualEntrypointRestartPassed: true, runtimeBefore, runtimeAfter }
   } else {
     const nginx = spawnSync("docker", ["run", "--rm", "--entrypoint", "nginx", image, "-v"], { encoding: "utf8" })
     if (nginx.error || nginx.status !== 0 || !(nginx.stdout + nginx.stderr).includes("nginx/" + infrastructure.images.nginx.version)) {
       throw new Error("Packaged Nginx differs from the reviewed runtime")
     }
-    runtimePlatform.nginx = infrastructure.images.nginx.version
     docker(["run", "--detach", "--name", container, "--publish", "127.0.0.1::80", image])
     const port = docker(["port", container, "80/tcp"], true).trim()
     await health(async () => {
@@ -232,51 +216,29 @@ try {
   }
   timings.packagedSmokeMs = Math.round(performance.now() - phaseStarted)
   phaseStarted = performance.now()
+  // The archives are what main publishes and what the security scan reads; the receipt binds their bytes to this run.
   await mkdir(artifactDir, { recursive: true })
-  const archive = artifactDir + "/image-" + app + ".tar"
-  docker(["save", "--output", archive, image])
-  const archiveSha256 = await sha256File(archive)
-  timings.archiveMs = Math.round(performance.now() - phaseStarted)
-  phaseStarted = performance.now()
-  const dependencyInventory = await collectImageDependencies({ docker, root: process.cwd(), archive,
-    image: { application: app, sourceSHA: revision, tag: image, imageId, archiveSha256, runtimePlatform },
-    artifactDir, prefix, resourceId, requiredTypes: requiredImageAnalysisTypes(app) })
-  timings.applicationInventoryMs = Math.round(performance.now() - phaseStarted)
-  phaseStarted = performance.now()
-  if (app === "cms") {
-    const pgArchive = artifactDir + "/image-postgres.tar"
-    docker(["save", "--output", pgArchive, postgresImage])
-    const pg = { application: "postgres", sourceSHA: revision, tag: postgresImage,
-      imageId: docker(["image", "inspect", "--format", "{{.Id}}", postgresImage], true).trim(),
-      archiveSha256: await sha256File(pgArchive), runtimePlatform: { architecture: "amd64", ...parseOsRelease(docker(["run", "--rm", "--network", "none", "--entrypoint", "cat", postgresImage, "/etc/os-release"], true)) } }
-    const dependencyInventory = await collectImageDependencies({ docker, root: process.cwd(), archive: pgArchive,
-      image: pg, artifactDir, prefix, resourceId, requiredTypes: requiredImageAnalysisTypes("postgres") })
-    await writeFile(artifactDir + "/image-postgres.json", JSON.stringify({ ...pg, archiveIdentity: dependencyInventory.archiveIdentity,
-      verificationRunId: process.env.GITHUB_RUN_ID ?? null, verificationRunAttempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
-      runtimeVersion: infrastructure.images.postgres.version, postgresRehearsal, dependencyInventory,
-      packagedSmoke: "passed", published: false, publishable: true }, null, 2) + "\n")
+  const outputs = []
+  for (const [name, tag] of [[app, image], ...(app === "cms" ? [["postgres", postgresImage], ["cloudflared", cloudflaredImage]] : [])]) {
+    const archive = artifactDir + "/image-" + name + ".tar"
+    docker(["save", "--output", archive, tag])
+    await writeFile(artifactDir + "/image-" + name + ".json", JSON.stringify(imageReceipt({ image: name, tag, revision,
+      archiveSha256: await sha256File(archive),
+      // Landing bakes the analytics token into its pages; without it the image is only good for this check.
+      publishable: name !== "site" || Boolean(process.env.POSTHOG_PROJECT_TOKEN) }), null, 2) + "\n")
+    outputs.push((name === app ? "" : name + "-") + "artifact-path=" + artifactDir + "/image-" + name + ".*\n")
   }
-  timings.infrastructureInventoryMs = Math.round(performance.now() - phaseStarted)
+  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, outputs.join(""))
+  timings.archiveMs = Math.round(performance.now() - phaseStarted)
   timings.totalMs = Math.round(performance.now() - verificationStarted)
-  await writeFile(artifactDir + "/image-" + app + ".json", JSON.stringify({ application: app, sourceSHA: revision,
-    imageId, tag: image, archiveSha256, archiveIdentity: dependencyInventory.archiveIdentity,
-    verificationRunId: process.env.GITHUB_RUN_ID ?? null,
-    verificationRunAttempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
-    publishable: app !== "site" || Boolean(process.env.POSTHOG_PROJECT_TOKEN),
-    nodeVersion: expectedNode, buildNodeLts: process.release.lts, nodeLts, runtimePlatform, postgresRehearsal, tunnelVerification,
-    dependencyInventory, timings,
-    buildEnvironment: { builder: infrastructure.ciBuildkit.reference, driver: "docker-container", cacheEnabled: process.env.SIAB_IMAGE_BUILD_CACHE === "1" },
-    packagedSmoke: "passed", published: false }, null, 2) + "\n")
-  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT,
-    "artifact-path=" + artifactDir + "/image-" + app + ".*\nevidence-path=" + artifactDir + "/image-*.json\npostgres-artifact-path=" + artifactDir + "/image-postgres*\ncloudflared-artifact-path=" + artifactDir + "/image-cloudflared*\n")
-  console.log("Verification artifacts: " + artifactDir)
+  console.log("Verification artifacts: " + artifactDir + " " + JSON.stringify(timings))
   console.log("Packaged " + app + " image verification passed; no image published")
 } catch (error) {
   for (const owned of [container, database]) { try { docker(["logs", owned]) } catch { /* This owned container may not have started. */ } }
   throw error
 } finally {
   if (ownsBuilder) { try { docker(["buildx", "rm", builder], true) } catch { /* Only this owned builder may be removed. */ } }
-  for (const args of [["rm", "--force", "--volumes", container], ["rm", "--force", "--volumes", database], ["network", "rm", network], ["image", "rm", image], ...(app === "cms" ? [["image", "rm", postgresImage]] : [])]) {
+  for (const args of [["rm", "--force", "--volumes", container], ["rm", "--force", "--volumes", database], ["network", "rm", network], ["image", "rm", image], ...(app === "cms" ? [["image", "rm", postgresImage, cloudflaredImage]] : [])]) {
     try { docker(args, true) } catch { /* Only these uniquely owned disposable resources are eligible for cleanup. */ }
   }
   if (ownsDataVolume) {

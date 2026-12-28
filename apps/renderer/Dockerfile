@@ -1,14 +1,7 @@
 # syntax=docker/dockerfile:1.28.0@sha256:bb22d9815c728170f72750f4e5b0d672e06176142e1d602c7e66c050100b7e5b
 
-# First-party security rebuild of the exact runtime compiler API.
-FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS native-tools
-RUN apk add --no-cache git
-COPY ops/native-components /native-recipes
-RUN sh /native-recipes/build.sh esbuild-0.28.2
-
 FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS builder
 WORKDIR /repo
-COPY ops/native-components/Test-Esbuild.mjs ops/native-components/Install-Esbuild.sh /repo/ops/native-components/
 RUN apk add --no-cache libc6-compat \
   && npm install -g pnpm@12.14.0
 
@@ -29,16 +22,7 @@ COPY packages/ui packages/ui
 RUN pnpm install --frozen-lockfile --filter @siteinabox/renderer... --store-dir=/pnpm/store
 
 ENV NODE_ENV=production
-RUN pnpm --filter @siteinabox/renderer build \
-  && pnpm --filter @siteinabox/renderer deploy --prod --legacy /app \
-  && cp -R apps/renderer/dist /app/dist
-
-# Replace in the build output so vulnerable vendor bytes never enter runtime layers.
-RUN --mount=from=native-tools,source=/out,target=/native,ro \
-    node ops/native-components/Test-Esbuild.mjs 0.28.2 /native/esbuild \
- && sh ops/native-components/Install-Esbuild.sh /app 0.28.2 /native/esbuild \
- && mkdir -p /app/native-notices/esbuild-0.28.2 \
- && cp -R /native/notices/. /app/native-notices/esbuild-0.28.2/
+RUN pnpm --filter @siteinabox/renderer build
 
 FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS runner
 WORKDIR /app
@@ -50,7 +34,9 @@ RUN apk add --no-cache --upgrade wget 'libcrypto3>=3.5.9-r1' 'libssl3>=3.5.9-r1'
 # Production starts direct Node; package managers remain build-stage-only.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
     /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg
-COPY --from=builder --chown=node:node /app ./
+# The server bundle is self-contained (astro.config.mjs): no node_modules, no build tools.
+COPY --from=builder --chown=node:node /repo/apps/renderer/package.json ./package.json
+COPY --from=builder --chown=node:node /repo/apps/renderer/dist ./dist
 USER node
 EXPOSE 4321
 HEALTHCHECK --interval=30s --start-period=20s --timeout=5s --retries=3 \
