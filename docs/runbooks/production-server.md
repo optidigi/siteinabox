@@ -43,8 +43,8 @@ cloudflared), with three kinds of tags.
 3. The server pins the new digests in infra and deploys them, normally within 10 minutes. Check the live
    sites.
 
-Roll back with Actions → **release** and an older `commit`; check that the database is still compatible
-first. Registry tags move one at a time, so if a release run fails partway, run it again.
+Roll back with Actions → **release** and an older `commit`, not with a `v*` tag (tags are for new releases
+only: they run the `release.yml` of the tagged commit). Check that the database is still compatible first. Registry tags move one at a time, so if a release run fails partway, run it again.
 
 Before every prod deploy the server dumps the Postgres database (`_snapshots/`, last 3 kept), then waits for
 the healthchecks. If a deploy fails, it restores the previous version and emails the owner.

@@ -110,7 +110,7 @@ A re-run pushes the same bytes again and is safe.
 Production follows `:stable`, which only `release.yml` moves: it re-tags the `sha-<commit>`
 manifests of one commit as `:stable` (same digests, no rebuild) and moves the git tag `stable`.
 Run it from Actions for current main or a full main SHA (an older commit is a rollback), push a
-`v*` tag, or let the weekday schedule release green Renovate-only changes confined to
+`v*` tag for a new release, or let the weekday schedule release green Renovate-only changes confined to
 `AUTO_PATHS`. The server then deploys the release, normally within 10 minutes
 ([infra release channels](https://github.com/optidigi/infra#release-channels)).
 
@@ -120,6 +120,11 @@ Each path requires, before the first write:
 - the latest main `ci.yml` push or dispatch run for that exact commit succeeded;
 - the publication of that run succeeded, and neither run was rerun during the check;
 - all six images exist as `sha-<commit>` with that commit as their revision label.
+
+A `v*` tag is for a new release only: it runs the `release.yml` of the tagged commit, which an old
+commit may not have in its current form. Roll back through Actions → release. GitHub does not let the
+job move the git tag `stable` to a commit whose workflow files differ from main's; the images are
+then released and the run summary gives the command to move the tag by hand.
 
 The manifests are copied unchanged. The dependency override cannot bypass these checks. Rollback
 does not depend on workflow artifacts, so their 90-day expiry does not limit it. A backfill also
