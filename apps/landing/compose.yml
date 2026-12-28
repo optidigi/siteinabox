@@ -1,5 +1,6 @@
-# Production compose for the SiteInABox public marketing site.
-# Deploy path on VPS: /srv/saas/infra/stacks/siteinabox/apps/landing/compose.yml
+# Compose file for the SiteInABox public marketing site, for reference and local runs.
+# The deployed definition is apps/siteinabox-landing/compose.yaml in Optidigi/infra, with pinned images:
+# https://github.com/optidigi/infra#release-channels
 name: siteinabox-landing
 
 services:

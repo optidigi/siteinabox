@@ -160,13 +160,10 @@ analytics build token only on trusted main; synthetic-input archives remain
 unpublishable. Removing the three duplicate archive producers does not publish
 anything.
 
-The separately approved manual publisher selects a complete successful canonical
-main run. The selected archive and all supplemental image archives must come
-from that same run/attempt and exact source; an unrelated later success or PR
-merge-ref artifact cannot substitute. Fresh security clearance, owner approval,
-archive hashes and the existing 90-day publication receipt policy still apply.
-No release, registry publication, deployment or provider operation follows from
-CI success alone.
+`publish-images.yml` publishes one successful canonical main run. The selected
+archive and all supplemental image archives must come from that same run/attempt
+and exact source; an unrelated later success or PR merge-ref artifact cannot
+substitute. No release or deployment follows from CI success alone.
 
 ## Local diagnostics
 

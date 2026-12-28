@@ -1,6 +1,6 @@
 # Commerce staged release
 
-Before changing stages, rehearse the [qualified six-image release](image-publication.md#publish-and-release)
+Before changing stages, rehearse the [six-image release](image-publication.md#publish-and-release)
 with synthetic tenants, test callbacks and fake providers. Record the schema and
 configuration revisions, reviewer and recovery plan. The
 [CI rehearsal](production-server.md#rehearse-on-ci) covers the application stack.

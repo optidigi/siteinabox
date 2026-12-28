@@ -9,8 +9,8 @@ import { readImageArchiveIdentity, assertLoadedImageIdentity } from "./image-arc
 import { sha256File } from "./image-artifact.mjs"
 
 // Publishes every image of one green main CI run as ghcr.io/<owner>/siteinabox-<image>:sha-<commit>
-// and :main, from the archives CI verified (never rebuilt). Staging follows :main; release.yml later
-// re-tags the same sha-<commit> manifests as :stable for production.
+// and :main, from the archives CI verified (never rebuilt). release.yml later re-tags the same
+// sha-<commit> manifests as :stable for production.
 //   node scripts/publish-image.mjs verify   exact-source CI, archive bytes and dependency release gate
 //   node scripts/publish-image.mjs push     re-check each archive, load it and push both tags
 const directory = "artifacts/candidate"
@@ -112,7 +112,7 @@ export async function pushImages() {
     const digests = JSON.parse(docker(["image", "inspect", "--format", "{{json .RepoDigests}}", repository + ":sha-" + request.sha]))
     const digest = digests.find((value) => value.startsWith(repository + "@sha256:"))
     if (!digest || !/^sha256:[a-f0-9]{64}$/.test(digest.split("@")[1])) throw new Error("Published immutable digest was not recorded: " + image)
-    // Resolve the pushed digest independently before issuing a promotion receipt.
+    // Resolve the pushed digest independently before recording it.
     docker(["pull", "--quiet", digest])
     const pinned = JSON.parse(docker(["image", "inspect", digest]))[0]
     if (pinned.Id !== loaded.Id || !isDeepStrictEqual(pinned.RootFS, loaded.RootFS) ||
