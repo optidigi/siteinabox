@@ -83,7 +83,7 @@ warning. Scanner downloads still verify the SHA-256 digests pinned in
 - `publish-images.yml`: `--mode publish` rescans the exact CI archives before pushing `:main`.
 - `release.yml`: checks out main and selects the commit. That commit must be on main. On the
   weekday schedule, it releases only when every commit since the last release came from Renovate,
-  nothing is under `MANUAL_PATHS`, and CI on the commit is green. Then the "Dependency release
+  every changed path matches `AUTO_PATHS`, and CI on the commit is green. Then the "Dependency release
   gate" step runs `--mode release` against the `sha-<commit>` images in GHCR and a fresh audit of
   that commit, using the policy and waivers on main. The Release step runs only if the gate passed
   on that exact commit. It retags only the image digests the gate scanned and aborts if a tag now
@@ -93,7 +93,7 @@ warning. Scanner downloads still verify the SHA-256 digests pinned in
   before this gate existed therefore runs the old, ungated workflow. Release by Actions →
   release, commit=<sha>, rather than by tagging old commits.
 - Emergency rollback: Actions → release with `commit` and `override_reason`. The gate still runs
-  and reports, but does not block. The reason, actor and findings go to the step summary and a
+  and reports. The override leaves exact CI and publication receipt checks mandatory. The reason, actor and findings go to the step summary and a
   warning. The override exists only for manual runs, never for the schedule or tag pushes. See
   [image publication](runbooks/image-publication.md#emergency-rollback-past-the-dependency-gate).
 - `dependency-security.yml` (weekly): `--mode report` scans the `:stable` images and the commit

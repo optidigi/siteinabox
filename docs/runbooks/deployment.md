@@ -4,9 +4,9 @@
 
 ## Overview
 
-This runbook walks a fresh production VPS to a healthy `https://admin.siteinabox.nl`
-serving the Payload-based admin console for SiteInABox. Use it for an initial
-deploy, recovery from a wiped VPS, or replicating the stack onto a new VPS.
+Historical reference only. The `/srv/saas` paths and direct Compose commands below
+are superseded for installation, deployment and recovery. Use the current
+[infra-managed release procedure](production-server.md#releasing).
 
 The platform also includes the landing static application and the
 published-site renderer. Public create is the builder on

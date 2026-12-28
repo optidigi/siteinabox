@@ -67,3 +67,21 @@ jobs:
             docs/dependency-security.json
           if-no-files-found: error
           retention-days: 90
+      - name: Bind all six published manifests to their CI attempt
+        run: |
+          set -euo pipefail
+          jq -se 'select(length == 6 and ([.[].sourceSHA] | unique | length) == 1
+            and all(.[]; .published == true and .verificationRunId == env.VERIFICATION_RUN_ID
+              and .publicationRunId == env.GITHUB_RUN_ID)
+            and ([.[].verificationRunAttempt] | unique | length) == 1)
+            | {version:1, sha:.[0].sourceSHA, ci:env.VERIFICATION_RUN_ID,
+               attempt:.[0].verificationRunAttempt, publication:env.GITHUB_RUN_ID,
+               publicationAttempt:env.GITHUB_RUN_ATTEMPT, digests:map(.registryDigest)}' \
+            artifacts/published-*.json > "$RUNNER_TEMP/qualification.json"
+      - name: Retain the complete digest set for release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qualification-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/qualification.json
+          if-no-files-found: error
+          retention-days: 90

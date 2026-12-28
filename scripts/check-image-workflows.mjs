@@ -45,6 +45,8 @@ export function assertReleaseGate(source) {
       release.env?.GATE_COMMIT !== "${{ steps.gate.outputs.commit }}" || release.env?.GATE_DIGESTS !== "${{ steps.gate.outputs.digests }}") fail("Release must consume the gate's verdict, commit and digests")
   const run = release.run ?? "", retag = run.indexOf("manifests/stable")
   const check = run.indexOf('[[ $GATE_RAN == 1 && $GATE_COMMIT == "$commit" ]] || {'), digests = run.search(/if ! diff <\(sort "\$GATE_DIGESTS"\) <\(sort released\) >\/dev\/null; then\n[^\n]*exit 1\n/)
+  const qualification = run.indexOf('node scripts/qualified-release.mjs "$commit"')
+  if (qualification < digests || qualification > retag) fail("Release must verify the published set immediately before retagging")
   if (check < 0 || digests < 0 || retag < 0 || check > retag || digests > retag) fail("Release must verify the gate's commit and digests before retagging")
   for (const step of [select, gate, release]) if (/\$\{\{/.test(step.run ?? "")) fail("inputs reach scripts through env only")
   if (JSON.stringify(workflow).includes("continue-on-error")) fail("failures cannot be ignored")

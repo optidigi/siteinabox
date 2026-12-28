@@ -112,6 +112,13 @@ export async function pushImages() {
     const digests = JSON.parse(docker(["image", "inspect", "--format", "{{json .RepoDigests}}", repository + ":sha-" + request.sha]))
     const digest = digests.find((value) => value.startsWith(repository + "@sha256:"))
     if (!digest || !/^sha256:[a-f0-9]{64}$/.test(digest.split("@")[1])) throw new Error("Published immutable digest was not recorded: " + image)
+    // Resolve the pushed digest independently before issuing a promotion receipt.
+    docker(["pull", "--quiet", digest])
+    const pinned = JSON.parse(docker(["image", "inspect", digest]))[0]
+    if (pinned.Id !== loaded.Id || !isDeepStrictEqual(pinned.RootFS, loaded.RootFS) ||
+        pinned.Config?.Labels?.["org.opencontainers.image.revision"] !== request.sha) {
+      throw new Error("Published digest differs from the verified image: " + image)
+    }
     await writeFile("artifacts/published-" + image + ".json", JSON.stringify({ ...evidence, dependencyReadiness: readiness,
       publishedImageId: loaded.Id, published: true, registryDigest: digest, tags: ["sha-" + request.sha, "main"],
       publicationRunId: process.env.GITHUB_RUN_ID }, null, 2) + "\n")
