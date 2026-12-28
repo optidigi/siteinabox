@@ -109,32 +109,6 @@ historical scheduling hints, not qualification evidence. Vitest reports omit
 import/setup time; measured partition wall time supplies an amortized estimate.
 Use fresh hosted results to check whether the estimate actually balances work.
 
-## Controlled performance measurements
-
-On the same unchanging non-main branch, dispatch canonical `ci.yml` sequentially
-with `cache-mode=cold`, then `normal`, then `normal` again. The cold mode disables
-pnpm, Next, V8 and BuildKit cache restore/save. Both modes use the same
-fresh owned, digest-pinned BuildKit builder; image receipts record its identity
-and cache setting, and the comparison rejects a builder change. It retains every
-qualification step. It measures repository-managed cache
-inputs, not a guaranteed uncached GitHub host or container registry. The first
-normal run seeds caches; inspect its logs and the repeat's cache logs before
-calling the repeat warm. Never dispatch these measurements on main: trusted main
-runs retain promotion archives even though publication remains separate.
-
-After completion, collect read-only run/job/receipt evidence:
-
-```bash
-node scripts/benchmark-ci.mjs COLD_RUN_ID NORMAL_RUN_ID REPEAT_RUN_ID
-```
-
-`artifacts/ci-performance/report.json` groups exact tested source, event and cache
-mode; it rejects partial/failed, cross-run and repeated observations. It records
-elapsed, summed job and queue time, plus descriptive nearest-rank p50/p95. Fewer
-than 20 samples are explicitly insufficient for a stable p95. A cache mode alone
-never proves a hit or steady-state savings. This command collects existing runs;
-it neither dispatches workflows nor supplies publication clearance.
-
 ## One promotion producer and a separate release decision
 
 Canonical CI is the sole push-triggered main image and promotion-archive

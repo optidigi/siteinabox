@@ -270,9 +270,6 @@ storage is removed. Preserve the resource file/root for the next approved run.
 - **CMS unit/integration tests:** `pnpm --dir apps/cms test` (authorized environment required). Canonical CI partitions the same inventory across separately owned services; see [canonical CI](ci-canonical.md). Do not run local partitions concurrently against one database.
 - **Focused integration:** `pnpm --dir apps/cms test tests/integration/`.
 - **Typecheck:** `pnpm --dir apps/cms typecheck` (runs owning Next type generation).
-- **Historical scratch cleanup:** `pnpm cms:cleanup-test-data` inventories older
-  `.data-test-<pid>` trees; its separate `--apply` operation still requires review.
-  It does not own the new resource root or any database.
 
 ## Verify the applications
 
