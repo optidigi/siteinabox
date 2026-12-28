@@ -1,5 +1,7 @@
 # Production server (since 30 November 2026)
 
+**Before cutover.** Permanent staging still serves the three stacks. Check [infra rollout status](https://github.com/optidigi/infra/blob/main/docs/staging-rollout.md) before changing routes. The temporary pilot does not cover Siteinabox. Keep callbacks isolated, use synthetic tenants and send mail to a test sink.
+
 Production and staging run from the **Optidigi/infra** repository (private). The server applies that
 repository's `main` branch by itself every minute. Don't edit files on the server: change the infra repo.
 
@@ -32,13 +34,12 @@ cloudflared), with three kinds of tags. Optidigi/infra decides which tag each en
 1. Merge to `main`. After canonical `ci` passes, `publish-images.yml` pushes the archives CI verified (no
    rebuild) as `sha-<commit>` and `main`. Staging updates itself within about 10 minutes.
 2. Release: Actions → **release** moves `stable` to the `sha-<commit>` images of current `main`, or of the
-   commit you enter (an older commit is a rollback). Pushing a `v*` tag releases that commit. On weekdays at
-   09:00 UTC it releases by itself when every commit since the last release came from Renovate and CI on it is
-   green. It only re-tags existing images, so prod gets the exact bytes staging ran, and it marks the released
-   commit with the git tag `stable`. Prod follows within about 5 minutes.
-
-There is no separate approval step: CI, the publish checks and the server's health checks with automatic
-rollback are the gates.
+   full main SHA you enter. Manual runs, current-policy `v*` tags and weekday 09:00 UTC Renovate runs
+   require the [same six verified digests](image-publication.md#publish-and-release). Automatic releases
+   require changes confined to dependency files. A successful release marks the commit with Git tag `stable`.
+3. Check all three infra stacks against the six digests, including both tunnel consumers. Registry updates
+   are sequential. On partial failure freeze tracking, reconcile the whole set to the last verified release
+   and check database compatibility before resuming. Never infer staging rehearsal from a tag.
 
 Before every prod deploy the server dumps the Postgres database (`_snapshots/`, last 3 kept), then waits for
 the healthchecks and rolls back automatically if they fail.

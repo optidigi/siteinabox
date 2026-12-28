@@ -1,5 +1,7 @@
 # Commerce staged release
 
+Before changing stages, rehearse the [qualified six-image release](image-publication.md#publish-and-release) with synthetic tenants, test callbacks and fake providers. Record the schema and configuration revisions, reviewer and recovery plan. Permanent staging omits the Exchange worker, so retain its separate isolated checks.
+
 The commerce lifecycle is a High-risk production operation. Provider writes
 remain disabled unless the runtime release gate is satisfied. Never use these
 settings as authorization for an unreviewed live provider operation.

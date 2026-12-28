@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       commit:
-        description: Commit to release (empty = current main; an older commit rolls back)
+        description: Full main commit SHA (empty = current main; an older qualified commit rolls back)
         required: false
         default: ""
       override_reason:
@@ -30,6 +30,7 @@ on:
     - cron: "0 9 * * 1-5"
 
 permissions:
+  actions: read
   contents: write # move the `stable` git tag
   packages: write # tag images in GHCR
   checks: read
@@ -49,8 +50,8 @@ env:
     ghcr.io/optidigi/siteinabox-site
   # Tag CI puts on each image for a commit: {sha} = full commit sha.
   COMMIT_TAG: sha-{sha}
-  # Changes under these paths (extended regex) are never released automatically.
-  MANUAL_PATHS: ""
+  # Only dependency manifests and lockfiles are eligible for scheduled release.
+  AUTO_PATHS: '^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|(apps|packages)/[^/]+/package\.json)$'
 
 jobs:
   release:
@@ -74,27 +75,39 @@ jobs:
           renovate='29139614+renovate[bot]@users.noreply.github.com'
           release=0
 
+          [[ -z $INPUT_COMMIT || $INPUT_COMMIT =~ ^[0-9a-f]{40}$ ]] || { say "Enter a full commit SHA."; exit 1; }
           case $GITHUB_EVENT_NAME in
             schedule) auto=1; commit=$(git rev-parse origin/main) ;;
             push) auto=0; commit=$GITHUB_SHA ;;
-            *) auto=0; commit=$(git rev-parse "${INPUT_COMMIT:-origin/main}^{commit}") ;;
+            *) auto=0; commit=$(git rev-parse --verify --end-of-options "${INPUT_COMMIT:-origin/main}^{commit}") ;;
           esac
+          [[ $commit =~ ^[0-9a-f]{40}$ ]]
           git merge-base --is-ancestor "$commit" origin/main || { say "${commit:0:7} is not on main: refusing to release it."; exit 1; }
           prev=$(git rev-parse -q --verify 'refs/tags/stable^{commit}' || true)
 
           eligible() {
             ((auto)) || return 0
+            if git show-ref --verify --quiet refs/tags/release-hold; then
+              say "Automatic release paused after rollback. Release current main manually to resume."
+              return 1
+            fi
             [[ -n $prev ]] || { say "No release yet: the first one is manual."; return 1; }
             [[ $prev != "$commit" ]] || { say "Nothing new since the last release (${prev:0:7})."; return 1; }
             git merge-base --is-ancestor "$prev" "$commit" || { say "main does not contain the last release: release by hand."; return 1; }
-            others=$(git log --format='%ae' "$prev..$commit" | grep -vxF "$renovate" || true)
-            [[ -z $others ]] || { say "Not only Renovate updates since ${prev:0:7}: release by hand."; return 1; }
-            if [[ -n $MANUAL_PATHS ]] && git diff --name-only "$prev" "$commit" | grep -qE "$MANUAL_PATHS"; then
-              say "Changes under MANUAL_PATHS since ${prev:0:7}: release by hand."; return 1
-            fi
+            git log --format='%ae' "$prev..$commit" > "$RUNNER_TEMP/authors" || exit 1
+            [[ -s $RUNNER_TEMP/authors ]] || exit 1
+            while IFS= read -r author; do
+              [[ $author == "$renovate" ]] || { say "Not only Renovate updates since ${prev:0:7}: release by hand."; return 1; }
+            done < "$RUNNER_TEMP/authors"
+
+            # Inspect every changed path, including deletions and both sides of renames.
+            git diff --no-renames --name-only -z "$prev" "$commit" > "$RUNNER_TEMP/changed" || exit 1
+            while IFS= read -r -d '' path; do
+              [[ $path =~ $AUTO_PATHS ]] || { say "Outside the dependency file allowlist: release by hand."; return 1; }
+            done < "$RUNNER_TEMP/changed"
             # Every check on the commit must have finished green (this release job and the weekly report excluded).
             not_green=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs" \
-              --jq ".check_runs[] | select(.name != \"$GITHUB_JOB\" and .name != \"stable-report\") | select(.status != \"completed\" or (.conclusion | IN(\"success\",\"skipped\",\"neutral\") | not)) | .name")
+              --jq ".check_runs[] | select(.name != \"$GITHUB_JOB\" and .name != \"stable-report\") | select(.status != \"completed\" or (.conclusion | IN(\"success\",\"skipped\",\"neutral\") | not)) | .name") || exit 1
             [[ -z $not_green ]] || { say "CI on ${commit:0:7} is not green yet: $(tr '\n' ' ' <<<"$not_green")"; return 1; }
           }
           if eligible; then release=1; fi
@@ -180,29 +193,43 @@ jobs:
           tag=${COMMIT_TAG//\{sha\}/$commit}
           accept='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'
           # First check that every image exists for this commit, then tag them all.
-          mkdir -p m; i=0
+          umask 077
+          mkdir m; i=0
+          : > released
           for image in $IMAGES; do
             i=$((i+1)); repo=${image#ghcr.io/}
             token=$(curl -fsS -u "x:$GH_TOKEN" "https://ghcr.io/token?scope=repository:$repo:pull,push" | jq -r .token)
             curl -fsS -D "m/$i.h" -o "m/$i.json" -H "Authorization: Bearer $token" -H "Accept: $accept" \
               "https://ghcr.io/v2/$repo/manifests/$tag" || { say "$image:$tag does not exist (CI has not published ${commit:0:7})."; exit 1; }
             echo "$token" > "m/$i.token"
-            echo "$image@$(grep -i '^docker-content-digest:' "m/$i.h" | cut -d' ' -f2 | tr -d '\r')" >> released
+            digest="sha256:$(sha256sum "m/$i.json" | cut -d' ' -f1)"
+            [[ $(grep -i '^docker-content-digest:' "m/$i.h" | cut -d' ' -f2 | tr -d '\r') == "$digest" ]]
+            echo "$image@$digest" >> released
           done
           # siteinabox: retag only what the dependency gate passed, for this commit, at the digests it scanned.
           [[ $GATE_RAN == 1 && $GATE_COMMIT == "$commit" ]] || { say "The dependency release gate did not pass on ${commit:0:7}: not releasing."; exit 1; }
           if ! diff <(sort "$GATE_DIGESTS") <(sort released) >/dev/null; then
             say "Image digests changed since the dependency gate scanned them: not releasing."; diff <(sort "$GATE_DIGESTS") <(sort released) || true; exit 1
           fi
+          node scripts/qualified-release.mjs "$commit" > m/verified.json
+          jq -se --arg sha "$commit" 'length == 1 and .[0].sha == $sha' m/verified.json >/dev/null
+          jq -r '"Verified CI run \(.ci), attempt \(.attempt), publication \(.publication), attempt \(.publicationAttempt)."' m/verified.json >> "$GITHUB_STEP_SUMMARY"
+          if (( !auto )) && [[ $commit != "$(git rev-parse origin/main)" ]]; then
+            git push -fq origin "$commit:refs/tags/release-hold"
+          fi
           i=0
           for image in $IMAGES; do
             i=$((i+1)); repo=${image#ghcr.io/}
-            curl -fsS -X PUT -H "Authorization: Bearer $(cat "m/$i.token")" \
+            curl -fsS -D "m/$i.put" -X PUT -H "Authorization: Bearer $(cat "m/$i.token")" \
               -H "Content-Type: $(grep -i '^content-type:' "m/$i.h" | cut -d' ' -f2 | tr -d '\r')" \
               --data-binary "@m/$i.json" "https://ghcr.io/v2/$repo/manifests/stable" >/dev/null
+            [[ $(grep -i '^docker-content-digest:' "m/$i.put" | cut -d' ' -f2 | tr -d '\r') == "sha256:$(sha256sum "m/$i.json" | cut -d' ' -f1)" ]]
           done
 
           git tag -f stable "$commit"
           git push -fq origin refs/tags/stable
-          say "Released ${commit:0:7} as :stable$( ((auto)) && echo ' (automatic: Renovate updates only)'). Prod follows within ~5 minutes:"
+          if (( !auto )) && [[ $commit == "$(git rev-parse origin/main)" ]] && git show-ref --verify --quiet refs/tags/release-hold; then
+            git push -q origin :refs/tags/release-hold
+          fi
+          say "Released $commit as :stable$( ((auto)) && echo ' (automatic: Renovate updates only)'). Host approval and rollout verification pending:"
           sed 's/^/- /' released >> "$GITHUB_STEP_SUMMARY"

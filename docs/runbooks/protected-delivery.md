@@ -9,7 +9,7 @@ requirements with actual identities; agent reports do not satisfy them.
 
 `docs/verification-matrix.json` owns command coverage; `ci.yml` executes it.
 `required-ci` depends on every canonical job and the complete image matrix.
-Every PR receives actual unpublished builds and startup checks for CMS,
+Every PR and merge group receives actual unpublished builds and startup checks for CMS,
 renderer, landing, owned PostgreSQL and Exchange worker, including shared contracts, renderer, UI and legal inputs.
 Canonical CI is the sole PR/main-push promotion producer and retains trusted main archives
 for later approved promotion. CMS test partitions and the compiled browser seam

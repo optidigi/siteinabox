@@ -2,6 +2,7 @@ name: ci
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
   workflow_dispatch:
@@ -41,6 +42,7 @@ jobs:
         run: pnpm deployment:static-parity
       - name: Repository configuration contracts
         run: |
+          node --test scripts/qualified-release.test.mjs
           pnpm mcp:check
           pnpm docs:check
           pnpm type-safety:check

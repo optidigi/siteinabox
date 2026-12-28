@@ -110,8 +110,17 @@ A re-run pushes the same bytes again and is safe.
 Staging follows `:main`. Production follows `:stable`, which only `release.yml`
 moves: it re-tags the `sha-<commit>` manifests of one commit as `:stable` (same
 digests, no rebuild) and moves the git tag `stable`. Run it from Actions for
-current main or a chosen commit (an older commit is a rollback), push a `v*` tag,
-or let the weekday schedule release Renovate-only changes once their CI is green.
+current main or a full main SHA (an older eligible commit is a rollback), push a current-policy `v*` tag,
+or let the weekday schedule release green Renovate-only changes confined to `AUTO_PATHS`.
+
+Each path checks the latest canonical main CI run for that SHA and every required job.
+Publication reads back each pushed digest and retains a 90-day `qualification-<attempt>`
+receipt for all six images. Release verifies the matching successful publisher, both run
+attempts and every manifest hash before the first write. The dependency override cannot
+bypass these checks. Missing or expired evidence blocks rollback too. Verify recovery
+eligibility before enabling this policy, especially for older releases. A new backfill
+also changes staging. Restrict historical tags and reruns in GitHub before rollout.
+
 Before re-tagging, its dependency release gate scans the commit's `sha-<commit>`
 images and dependencies (`--mode release`) and blocks on unwaived high findings
 too; see [what blocks where](../dependency-security.md#what-blocks-where). The
