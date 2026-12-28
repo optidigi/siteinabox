@@ -51,4 +51,8 @@ to `artifacts/security/`.
 
 - Trivy finds known vulnerabilities in packages it recognises. It cannot see libraries compiled into a
   binary without build information, such as the OpenSSL inside Node.js. Renovate updates those programs.
+- Trivy does not see the PostgreSQL server (compiled from source) or Node.js in the CMS image. A clean scan
+  says nothing about them: follow the [PostgreSQL](https://www.postgresql.org/support/security/) and
+  [Node.js](https://nodejs.org/en/blog/vulnerability) security releases separately. PostgreSQL 18.7 is planned
+  as its own release ([database image](runbooks/image-publication.md#database-image)).
 - Development-only dependencies are not scanned, because they do not reach production.

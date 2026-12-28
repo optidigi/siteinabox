@@ -115,8 +115,13 @@ A rollback to an older commit can fail on today's findings. If production must r
 
 The scan still runs and reports but does not block. Your name, the reason and the findings are written to
 the run summary and the `security-scan` artifact. Then fix forward. Scheduled runs and tag pushes ignore
-the override. Every image must still have been scanned, so it does not help when the registry or the
-scanner is unavailable.
+the override.
+
+The override still needs a finished scan of every image, so it fails too when the CISA list, Trivy's database
+or GHCR is down. Then roll back in the infra repository: in `apps/siteinabox-{cms,renderer,landing}/prod.env`,
+remove the `TRACK_` lines and put the previous image digests back. While GHCR is down this only works if the
+server still has those images. Restore the `TRACK_` lines afterwards, or
+production stops following releases.
 
 ## Database image
 
