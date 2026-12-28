@@ -49,15 +49,12 @@ through the deployment security process, then retain the image archive, hashes,
 source revision and smoke evidence. Publish only those approved bytes under
 `ghcr.io/optidigi/siteinabox-exchange-worker` and record its immutable digest.
 The shared publisher handles this worker archive like the other images.
-No worker image is published or deployed by this implementation task.
 
 ## Runtime
 
-Overlay the CMS Compose file with `ops/exchange-worker/compose.yml` from the
-repository root (resolve paths/env using the deployment's existing convention).
-Set `SIAB_EXCHANGE_WORKER_IMAGE_DIGEST` and the same runtime
-`EXCHANGE_WORKER_SHARED_SECRET` in both services. The overlay sets the CMS URL
-to the exact private address `http://siteinabox-exchange-worker:8081/jobs`.
+Production runs the worker from Optidigi/infra, next to the CMS. Both services need the same
+`EXCHANGE_WORKER_SHARED_SECRET`, and the CMS uses the exact private address
+`http://siteinabox-exchange-worker:8081/jobs`.
 All remote worker URLs require HTTPS. There are no published ports. The bridge
 permits outbound Microsoft/DNS traffic; the worker has a read-only root,
 unprivileged user, dropped capabilities and temporary writable home/tmp.

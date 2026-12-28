@@ -1,5 +1,0 @@
-services:
-  traefik:
-    volumes:
-      - ./cloudflare-aop.dynamic.yml:/etc/traefik/dynamic/cloudflare-aop.yml:ro
-      - ${SIAB_CLOUDFLARE_AOP_CA_FILE:?required}:/run/secrets/siteinabox-cloudflare-aop-ca.pem:ro

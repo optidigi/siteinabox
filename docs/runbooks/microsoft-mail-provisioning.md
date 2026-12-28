@@ -173,7 +173,6 @@ presence; acceptance also checks partner refresh and private-worker health.
 | `MICROSOFT_GDAP_ROLE_DEFINITION_IDS`, `MICROSOFT_PARTNER_SECURITY_GROUP_ID` | Reviewed GDAP roles and partner security group containing the integration user. |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Zone lookup/DNS read-write and **Email Routing Rules Read** for authorized domains. **Zone Settings Write** is also required to unlock legacy Email Routing MX records at cutover. |
 | `EXCHANGE_WORKER_URL`, `EXCHANGE_WORKER_SHARED_SECRET` | Private worker endpoint and random secret of at least 32 characters. Remote endpoints require HTTPS; the exact unexposed Compose service address is also supported. |
-| `SIAB_EXCHANGE_WORKER_IMAGE_DIGEST` | Qualified immutable worker image for the Compose overlay. |
 | `MICROSOFT_MAIL_SETUP_ENCRYPTION_KEY` | Separate random 32-byte base64 or 64-hex key for temporary credentials/setup tokens. Retain for outstanding links. |
 | `MICROSOFT_MAIL_CURRENCY`, `MICROSOFT_MAIL_ANNUAL_SEAT_NET_MINOR`, `MICROSOFT_MAIL_PLATFORM_FEE_NET_MINOR` | EUR and reviewed retail net euro-cent prices; platform fee defaults to zero. Confirm supplier account currency independently. |
 | `SITE_URL` | Public HTTPS CMS origin for payment callbacks and setup links. |

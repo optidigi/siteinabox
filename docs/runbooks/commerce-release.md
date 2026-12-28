@@ -51,7 +51,7 @@ Before moving to the next stage:
    Auth pools, and four dedicated commerce advisory-lock connections per CMS
    process. The lock pool is deliberately separate so lock waiters cannot
    exhaust the application pool.
-4. Run `pnpm renderer:deploy-contract`, `pnpm renderer:test`, and
+4. Run `pnpm renderer:test` and
    `pnpm renderer:build`.
 5. In provider sandbox or HTTP contract fixtures, rehearse duplicate Mollie
    payments, a missing webhook, an indeterminate registration, low provider

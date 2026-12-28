@@ -62,7 +62,6 @@
       "site-test",
       "landing-analytics-browser",
       "landing-ui",
-      "renderer-deploy-contract",
       "renderer-typecheck",
       "renderer-test",
       "renderer-build",
@@ -108,7 +107,6 @@
       "cms-posthog-privacy"
     ],
     "renderer-fast": [
-      "renderer-deploy-contract",
       "renderer-typecheck"
     ],
     "site-fast": [
@@ -619,20 +617,6 @@
         "Chromium with Playwright dependencies"
       ],
       "risk": "medium"
-    },
-    {
-      "id": "renderer-deploy-contract",
-      "command": "pnpm renderer:deploy-contract",
-      "run": [
-        "pnpm",
-        "renderer:deploy-contract"
-      ],
-      "owner": "apps/renderer",
-      "ciJob": "renderer",
-      "prerequisites": [
-        "pnpm install --frozen-lockfile"
-      ],
-      "risk": "high"
     },
     {
       "id": "renderer-typecheck",

@@ -57,7 +57,7 @@ export function removeEntry(m: Manifest, type: Entry["type"], key: string): Mani
 // rename), which guarantees any out-of-process reader sees pre- or post-
 // write state, never partial JSON. The Astro frontends (separate repo, per
 // THREAT-MODEL §1) only read; they never write. Single-instance VPS
-// deployment per docker-compose.yml means no replica writers exist.
+// deployment means no replica writers exist.
 //
 // The mutex is hand-rolled rather than depending on async-mutex to keep
 // dependencies tight — the surface is one promise-chained map per key.

@@ -48,18 +48,12 @@ test("all application builders and runners use the reviewed immutable bases", ()
   assert.ok(landing.includes("FROM nginx:${NGINX_VERSION}"))
 })
 
-test("database and tunnel pins agree across Compose and CI without renaming persisted storage", () => {
-  assert.ok(source("apps/cms/docker-compose.yml").includes("image: ghcr.io/optidigi/siteinabox-postgres@${SIAB_POSTGRES_IMAGE_DIGEST:?Set the approved owned PostgreSQL digest}"))
+test("database pins agree across local Compose and CI", () => {
   assert.equal(source("ops/postgres/Dockerfile").match(/^FROM (postgres:\S+)/m)?.[1], shortRef("postgres"))
   for (const file of ["apps/cms/docker-compose.local.yml", ".github/workflows/ci.yml"]) {
     assert.equal(source(file).match(/^\s+image: (postgres:\S+)/m)?.[1], shortRef("postgres"), file)
   }
-  for (const file of ["apps/cms/docker-compose.yml", "apps/renderer/compose.yml"]) {
-    assert.ok(source(file).includes("image: ghcr.io/optidigi/siteinabox-cloudflared@${SIAB_CLOUDFLARED_IMAGE_DIGEST:?Set the approved owned cloudflared digest}"), file)
-  }
   assert.match(infrastructure.images.postgres.reference, /:18\.\d+-alpine3\.24@/, "A new Alpine changes ICU and musl, and with them the order inside existing indexes")
-  assert.ok(source("apps/cms/docker-compose.yml").includes("name: siab-payload_postgres-data"))
-  assert.ok(source("apps/cms/docker-compose.yml").includes("postgres-data:/var/lib/postgresql"))
   assert.ok(source("apps/cms/docker-compose.local.yml").includes("siteinabox-cms-postgres-dev:/var/lib/postgresql"))
 })
 

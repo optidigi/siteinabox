@@ -19,7 +19,7 @@ import {
 // merged, the slower writer wins and the other's entry is lost.
 //
 // Investigation (recorded in batch report): single-instance VPS deployment per
-// docker-compose.yml; one Node process per container. No multi-replica writers.
+// production; one Node process per container. No multi-replica writers.
 // Manifest readers in this repo are all writers (projectToDisk, deleteFileFromDisk,
 // tenantLifecycle.createTenantDir); the only out-of-process reader is the separate
 // generated-Astro-frontend repo (out-of-scope per THREAT-MODEL §1) which only

@@ -305,7 +305,6 @@ jobs:
       - uses: ./.github/actions/setup-ci
         with:
           cache: ${{ inputs.cache-mode != 'cold' }}
-      - run: pnpm renderer:deploy-contract
       - run: pnpm renderer:typecheck
       - run: pnpm renderer:test
       - run: pnpm renderer:build

@@ -52,7 +52,4 @@ the healthchecks. If a deploy fails, it restores the previous version and emails
 ## Edge and origin protection
 
 All traffic reaches the server through Cloudflare Tunnels; the server publishes no web ports. Traefik admits only
-requests from the tunnel (`cloudflare-only@file`), so the Authenticated Origin Pull (AOP) client certificate in
-[platform-origin-authentication.md](platform-origin-authentication.md) is no longer used in production. The
-`ops/traefik/*` files and the compose files under `apps/*/` in this repository describe the earlier setup and
-local runs; the deployed definitions are in Optidigi/infra.
+requests from the tunnel (`cloudflare-only@file`).

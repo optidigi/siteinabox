@@ -26,7 +26,7 @@ evidence.
 
 Before replacing the long-lived CMS service, keep the old compatible service
 running and execute the exact reviewed image's bundled migration once with jobs
-disabled, as documented in [Deployment](deployment.md#step-5--apply-database-migrations).
+disabled, as documented in [Deployment](deployment.md#database-migrations).
 The migration is transactional and refuses ambiguous historical evidence.
 After it succeeds, run the bundled read-only inventory check and verify the row
 is `adopted`, its `adoptedDomain` is `ami-care.nl`, and its evidence version is
@@ -124,9 +124,8 @@ tokens or the origin-secret value.
    access only. Cloudflare currently accepts either Tunnel Read or Edit for
    those GET endpoints, so retain dashboard/policy evidence for Edit and prove
    the first controlled reconciliation separately.
-5. Record the currently deployed renderer digest for rollback. Set
-   `SIAB_RENDERER_IMAGE_DIGEST` to the digest emitted by the successful image
-   workflow, then deploy `apps/renderer/compose.yml`. Confirm both container
+5. Record the currently deployed renderer digest for rollback. Release
+   the renderer ([production server](production-server.md#releasing)). Confirm both container
    health checks pass and the tunnel reports connected. Confirm the host
    firewall, container runtime, and any upstream load balancer expose no route
    to renderer port `4321`.
@@ -177,8 +176,7 @@ container. Never place a runtime Tunnel token in Payload or application env.
 
 1. Unset `COMMERCE_ORIGIN_ISOLATION_VERIFIED` and stop new domain publication.
 2. Keep customer DNS proxied through Cloudflare and keep the private Tunnel
-   boundary. Restore `SIAB_RENDERER_IMAGE_DIGEST` to the recorded prior digest
-   and roll back only the compose version to the last version already proven
+   boundary. Release the last commit already proven
    behind that Tunnel.
 3. Never expose port `4321` or restore the public arbitrary-host
    Traefik/certificate route as a shortcut.

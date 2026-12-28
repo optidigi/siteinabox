@@ -28,7 +28,6 @@
     "mcp:sync": "node scripts/sync-mcp-config.mjs",
     "packages:typecheck": "pnpm contracts:typecheck && pnpm ui:typecheck && pnpm site-renderer:typecheck",
     "renderer:build": "pnpm --dir apps/renderer build",
-    "renderer:deploy-contract": "node scripts/check-renderer-deploy-contract.mjs",
     "renderer:test": "pnpm --dir apps/renderer test",
     "renderer:typecheck": "pnpm --dir apps/renderer typecheck",
     "site-renderer:typecheck": "pnpm --dir packages/site-renderer typecheck",
