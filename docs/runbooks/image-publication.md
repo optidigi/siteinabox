@@ -21,10 +21,7 @@ image, pinned by digest, set to run as a normal user. The check runs both tunnel
 network access and confirms the health command and a clean stop.
 
 The vendor PostgreSQL image is a build/rehearsal input, not the production image
-being promoted. Source production Compose requires `SIAB_POSTGRES_IMAGE_DIGEST`
-from a published owned image; local test Compose retains its vendor
-baseline. Both tunnel services require a published `SIAB_CLOUDFLARED_IMAGE_DIGEST`.
-Updating source Compose does not change an installed production stack.
+being promoted. Production Compose files and the image digests they run are in Optidigi/infra.
 
 Each archive has a receipt with the commit, CI run, archive SHA-256 and test results. Publication requires
 all of them to match and always covers all six images of one commit. Vulnerabilities are handled by the

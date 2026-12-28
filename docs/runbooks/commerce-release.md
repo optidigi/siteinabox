@@ -51,7 +51,7 @@ Before moving to the next stage:
    Auth pools, and four dedicated commerce advisory-lock connections per CMS
    process. The lock pool is deliberately separate so lock waiters cannot
    exhaust the application pool.
-4. Run `pnpm renderer:deploy-contract`, `pnpm renderer:test`, and
+4. Run `pnpm renderer:test` and
    `pnpm renderer:build`.
 5. In provider sandbox or HTTP contract fixtures, rehearse duplicate Mollie
    payments, a missing webhook, an indeterminate registration, low provider
@@ -64,31 +64,29 @@ Before moving to the next stage:
 7. Review open critical commerce alerts. Production writes must not be enabled
    while payment-duplication, provider-balance, expiry, transfer-out, tenancy,
    or origin-isolation alerts remain unresolved.
-8. From the exact reviewed CMS image, keep the long-lived service in `shadow`
-   and run the read-only inventory gate:
+8. Release the reviewed CMS image and keep the service in `shadow`. Then run the
+   read-only inventory gate in its container:
 
    ```bash
-   docker compose run --rm --no-deps \
-     --entrypoint node \
+   docker exec \
      -e COMMERCE_RELEASE_STAGE=production \
      -e PAYLOAD_DISABLE_JOBS_AUTORUN=1 \
-     siteinabox-cms \
-     /app/dist-runtime/check-commerce-edge-inventory.bundled.mjs
+     siteinabox-cms-prod-web-1 \
+     node /app/dist-runtime/check-commerce-edge-inventory.bundled.mjs
    ```
 
 9. After explicit approval for the Cloudflare production write, run the
-   narrowly scoped edge bootstrap from that same image. It accepts every
+   narrowly scoped edge bootstrap in the same container. It accepts every
    production interlock except the origin-isolation flag that this operation
    exists to establish:
 
    ```bash
-   docker compose run --rm --no-deps \
-     --entrypoint node \
+   docker exec \
      -e COMMERCE_RELEASE_STAGE=production \
      -e COMMERCE_ORIGIN_ISOLATION_VERIFIED= \
      -e PAYLOAD_DISABLE_JOBS_AUTORUN=1 \
-     siteinabox-cms \
-     /app/dist-runtime/reconcile-commerce-edge-routing.bundled.mjs
+     siteinabox-cms-prod-web-1 \
+     node /app/dist-runtime/reconcile-commerce-edge-routing.bundled.mjs
    ```
 
    This command only reconciles exact customer apex and `www`
@@ -103,12 +101,11 @@ Before moving to the next stage:
     environment and run the read-only readiness gate:
 
    ```bash
-   docker compose run --rm --no-deps \
-     --entrypoint node \
+   docker exec \
      -e COMMERCE_RELEASE_STAGE=production \
      -e PAYLOAD_DISABLE_JOBS_AUTORUN=1 \
-     siteinabox-cms \
-     /app/dist-runtime/check-commerce-production-readiness.bundled.mjs
+     siteinabox-cms-prod-web-1 \
+     node /app/dist-runtime/check-commerce-production-readiness.bundled.mjs
    ```
 
    The readiness command evaluates all production interlocks without changing
