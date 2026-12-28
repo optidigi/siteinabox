@@ -34,6 +34,13 @@
         "typescript"
       ],
       "allowedVersions": "<7"
+    },
+    {
+      "description": "Hold GraphQL below 17: Payload 3 supports only 16, and on 17 every GraphQL query with a variable fails. Remove this rule once Payload supports GraphQL 17.",
+      "matchPackageNames": [
+        "graphql"
+      ],
+      "allowedVersions": "<17"
     }
   ]
 }

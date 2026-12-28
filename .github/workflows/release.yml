@@ -58,7 +58,7 @@ env:
   COMMIT_TAG: sha-{sha}
   # What Renovate may change in a scheduled release: packages, base images, Node.js and Actions. Left out on
   # purpose: ops/postgres (a database image needs a person, see docs/runbooks/image-publication.md).
-  # Packages that own database tables also need a person; the select step compares them in the lockfile.
+  # Packages that own database tables and a new Node.js major also need a person; the select step compares them.
   AUTO_PATHS: '^(\.nvmrc|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|(apps|packages)/[^/]+/package\.json|apps/[^/]+/Dockerfile|ops/(cloudflared|exchange-worker)/Dockerfile|\.github/(workflows|actions/[^/]+)/[^/]+)$'
 
 jobs:
@@ -123,6 +123,9 @@ jobs:
             before=$(core "$prev") || exit 1
             after=$(core "$commit") || exit 1
             [[ $before == "$after" ]] || { say "A package that owns database tables changed ($(sort <<<"$before"$'\n'"$after" | uniq -u | paste -sd ' ')): release by hand."; return 1; }
+            before=$(git show "$prev:.nvmrc") || exit 1
+            after=$(git show "$commit:.nvmrc") || exit 1
+            [[ ${before%%.*} == "${after%%.*}" ]] || { say "Node.js ${before%%.*} became ${after%%.*}: release by hand."; return 1; }
             # Every check on the commit must have finished green (this release job and the weekly report excluded).
             not_green=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$commit/check-runs" \
               --jq ".check_runs[] | select(.name != \"$GITHUB_JOB\" and .name != \"stable-report\") | select(.status != \"completed\" or (.conclusion | IN(\"success\",\"skipped\",\"neutral\") | not)) | .name") || exit 1

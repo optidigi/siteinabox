@@ -132,4 +132,18 @@ describe("CMS integration smoke", () => {
     })
     expect(asDocRecord(storedSettings.docs[0]!)).toMatchObject({ navigation: { primary: expect.arrayContaining([expect.objectContaining({ label: "Home" })]) } })
   })
+
+  // GraphQL 17 passes every other check, but Payload 3 then fails on any query with a variable.
+  it("answers a GraphQL query with a variable", async () => {
+    const { POST } = await import("@/app/(payload)/api/graphql/route")
+    const response = await POST(new Request("http://localhost/api/graphql", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        query: "query ($show: Boolean!) { __typename @include(if: $show) }",
+        variables: { show: true },
+      }),
+    }))
+    expect(await response.json()).toEqual({ data: { __typename: "Query" } })
+  })
 })

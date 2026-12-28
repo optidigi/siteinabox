@@ -10,6 +10,7 @@ import { parse } from "yaml"
 
 const workflow = parse(readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8"))
 const step = name => workflow.jobs.release.steps.find(item => item.name === name).run
+const gateScript = step("Decide on the scan result")
 const selectScript = step("Select the commit and decide whether to release"), releaseScript = step("Release")
 
 const renovate = "29139614+renovate[bot]@users.noreply.github.com"
@@ -53,7 +54,7 @@ cat "$body" > "$out"\n`, { mode: 0o755 })
     git(["push", "-q", "origin", "main"])
     return git(["rev-parse", "HEAD"])
   }
-  const first = commit(person, { "pnpm-lock.yaml": lockfile(),
+  const first = commit(person, { ".nvmrc": "24.1.0\n", "pnpm-lock.yaml": lockfile(),
     "scripts/qualified-release.mjs": "console.log(JSON.stringify({ sha: process.argv[2] }))\n" })
   git(["tag", "stable"])
   git(["push", "-q", "origin", "stable"])
@@ -71,18 +72,26 @@ cat "$body" > "$out"\n`, { mode: 0o755 })
     const said = run(selectScript, { GITHUB_EVENT_NAME: event, GITHUB_SHA: git(["rev-parse", "HEAD"]), INPUT_COMMIT: "", ...extra })
     return { said, ...Object.fromEntries(readFileSync(join(root, "output"), "utf8").trim().split("\n").map(line => line.split("="))) }
   }
-  const release = ({ commit, auto }, status = 0) => {
+  const release = ({ commit, auto }, status = 0, scanned) => {
     const config = JSON.stringify({ config: { Labels: { "org.opencontainers.image.revision": commit } } })
     const manifest = JSON.stringify({ config: { digest: sha256(config) } })
     writeFileSync(join(registry, sha256(config)), config)
     writeFileSync(join(registry, "sha-" + commit), manifest)
-    writeFileSync(join(root, "digests"), images.map(image => `${image}@${sha256(manifest)}\n`).join(""))
+    writeFileSync(join(root, "digests"), images.map(image => `${image}@${scanned ?? sha256(manifest)}\n`).join(""))
     for (const left of ["m", "released", "../puts"]) rmSync(join(cwd, left), { recursive: true, force: true })
     const said = run(releaseScript, { COMMIT: commit, AUTO: auto, GATE_RAN: "1", GATE_COMMIT: commit, GATE_DIGESTS: join(root, "digests") }, status)
     return { said, moved: existsSync(join(root, "puts")) ? readFileSync(join(root, "puts"), "utf8").trim().split("\n") : [] }
   }
   const remote = tag => git(["ls-remote", "origin", "refs/tags/" + tag]).split("\t")[0]
-  return { origin, git, commit, first, select, release, remote }
+  const gate = (scan, auto, status = 0) => {
+    rmSync(join(root, "output"), { force: true })
+    mkdirSync(join(cwd, "artifacts/security"), { recursive: true })
+    for (const name of ["a", "b"]) writeFileSync(join(cwd, `artifacts/security/siteinabox-${name}-sha-${first}.json`),
+      JSON.stringify({ Metadata: { RepoDigests: [`ghcr.io/o/${name}@sha256:1`] } }))
+    run(gateScript, { COMMIT: first, AUTO: auto, SCAN: scan, OVERRIDE_REASON: "", GITHUB_EVENT_NAME: auto === "1" ? "schedule" : "workflow_dispatch" }, status)
+    return existsSync(join(root, "output")) ? readFileSync(join(root, "output"), "utf8").match(/^passed=(.)$/m)[1] : "none"
+  }
+  return { origin, gate, git, commit, first, select, release, remote }
 }
 const allMoved = images.map(image => image.replace("ghcr.io/", "https://ghcr.io/v2/") + "/manifests/stable")
 
@@ -90,7 +99,7 @@ test("the schedule releases main when Renovate alone changed ordinary dependenci
   const { commit, select, release, remote } = repository(t)
   assert.match(select().said, /Nothing new/)
   commit(renovate, { "pnpm-lock.yaml": lockfile({ other: "2.0.0", "pg-types": "2.1.0" }), "apps/cms/Dockerfile": "FROM x\n" })
-  const head = commit(renovate, { ".nvmrc": "24\n" }, `node\n\nCo-Authored-By: renovate[bot] <${renovate}>`)
+  const head = commit(renovate, { ".nvmrc": "24.2.0\n" }, `node\n\nCo-Authored-By: renovate[bot] <${renovate}>`)
   const selected = select()
   assert.deepEqual([selected.release, selected.commit, selected.said], ["1", head, ""])
   assert.deepEqual(release(selected).moved, allMoved)
@@ -115,6 +124,7 @@ for (const [name, files, reason, { email = renovate, message, env } = {}] of [
   ["drizzle", locked({ "drizzle-orm": "0.2.0" }), /drizzle-orm@0\.2\.0/],
   ["better-auth", locked({ "better-auth": "1.2.0" }), /better-auth@1\.2\.0/],
   ["a new Better Auth package", locked({ "@better-auth/core": "1.1.0" }), /@better-auth\/core@1\.1\.0/],
+  ["a new Node.js major", { ".nvmrc": "26.0.0\n" }, /Node\.js 24 became 26/],
   ["red CI", dependency, /not green yet: cms-test/, { env: { NOT_GREEN: "cms-test" } }],
 ]) test("the schedule leaves to a person: " + name, t => {
   const { commit, select } = repository(t)
@@ -153,4 +163,22 @@ test("a rollback that cannot pause the schedule still moves the images, then end
 
 test("a scheduled run waits behind a queued rollback instead of replacing it", () => {
   assert.deepEqual(workflow.concurrency, { group: "release", "cancel-in-progress": false, queue: "max" })
+})
+
+test("nothing moves :stable before the security scan has passed on exactly those images", t => {
+  const steps = workflow.jobs.release.steps, at = name => steps.findIndex(item => item.name === name)
+  assert.ok(at("Security scan") < at("Decide on the scan result") && at("Decide on the scan result") < at("Release"))
+  assert.match(steps[at("Release")].if, /&& steps\.gate\.outputs\.passed == '1'$/)
+  assert.deepEqual(steps.filter(item => /manifests\/stable/.test(item.run)).map(item => item.name), ["Release"])
+
+  const { first, gate, select, release, remote, commit } = repository(t)
+  assert.equal(gate("success", "0"), "1")
+  assert.equal(gate("failure", "0", 1), "none")
+  assert.equal(gate("failure", "1"), "0")
+
+  commit(renovate, dependency)
+  const { said, moved } = release(select("workflow_dispatch"), 1, sha256("another image"))
+  assert.match(said, /digests changed since the security scan/)
+  assert.deepEqual(moved, [])
+  assert.equal(remote("stable"), first)
 })
