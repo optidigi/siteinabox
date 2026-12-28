@@ -40,7 +40,7 @@ cloudflared), with three kinds of tags.
    full main SHA you enter. Manual runs, `v*` tags and weekday 09:00 UTC Renovate runs make the
    [same checks](image-publication.md#publish-and-release). A weekday run
    releases by itself only when every change since the last release came from Renovate and none touches the
-   database image or a package that owns database tables (Payload, `pg`, Drizzle, Better Auth).
+   database image or a package that owns database tables (Payload, `pg`, Drizzle, Better Auth), and Node.js keeps its major version.
    A successful release marks the commit with Git tag `stable`.
 3. The server pins the new digests in infra and deploys them, normally within 10 minutes. Check the live
    sites.

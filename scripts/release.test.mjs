@@ -54,7 +54,7 @@ cat "$body" > "$out"\n`, { mode: 0o755 })
     git(["push", "-q", "origin", "main"])
     return git(["rev-parse", "HEAD"])
   }
-  const first = commit(person, { "pnpm-lock.yaml": lockfile(),
+  const first = commit(person, { ".nvmrc": "24.1.0\n", "pnpm-lock.yaml": lockfile(),
     "scripts/qualified-release.mjs": "console.log(JSON.stringify({ sha: process.argv[2] }))\n" })
   git(["tag", "stable"])
   git(["push", "-q", "origin", "stable"])
@@ -99,7 +99,7 @@ test("the schedule releases main when Renovate alone changed ordinary dependenci
   const { commit, select, release, remote } = repository(t)
   assert.match(select().said, /Nothing new/)
   commit(renovate, { "pnpm-lock.yaml": lockfile({ other: "2.0.0", "pg-types": "2.1.0" }), "apps/cms/Dockerfile": "FROM x\n" })
-  const head = commit(renovate, { ".nvmrc": "24\n" }, `node\n\nCo-Authored-By: renovate[bot] <${renovate}>`)
+  const head = commit(renovate, { ".nvmrc": "24.2.0\n" }, `node\n\nCo-Authored-By: renovate[bot] <${renovate}>`)
   const selected = select()
   assert.deepEqual([selected.release, selected.commit, selected.said], ["1", head, ""])
   assert.deepEqual(release(selected).moved, allMoved)
@@ -124,6 +124,7 @@ for (const [name, files, reason, { email = renovate, message, env } = {}] of [
   ["drizzle", locked({ "drizzle-orm": "0.2.0" }), /drizzle-orm@0\.2\.0/],
   ["better-auth", locked({ "better-auth": "1.2.0" }), /better-auth@1\.2\.0/],
   ["a new Better Auth package", locked({ "@better-auth/core": "1.1.0" }), /@better-auth\/core@1\.1\.0/],
+  ["a new Node.js major", { ".nvmrc": "26.0.0\n" }, /Node\.js 24 became 26/],
   ["red CI", dependency, /not green yet: cms-test/, { env: { NOT_GREEN: "cms-test" } }],
 ]) test("the schedule leaves to a person: " + name, t => {
   const { commit, select } = repository(t)
