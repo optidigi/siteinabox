@@ -27,7 +27,8 @@ jobs:
       - name: Workflow files
         run: |
           image=$(sed -n 's/^FROM //p' .github/actions/actionlint/Dockerfile)
-          docker run --rm -v "$PWD:/repo:ro" -w /repo "$image" -color
+          docker run --rm -v "$PWD:/repo:ro" -w /repo "$image" -color \
+            -ignore 'unexpected key "queue" for "concurrency"' # GitHub documents it; actionlint 1.7.12 does not know it
           docker run --rm -v "$PWD:/repo:ro" -w /repo --entrypoint shellcheck "$image" scripts/*.sh ops/*/*.sh
       - name: Repository contracts and shared type checks
         run: pnpm check:fast

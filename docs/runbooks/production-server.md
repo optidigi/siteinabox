@@ -40,15 +40,28 @@ cloudflared), with three kinds of tags.
    full main SHA you enter. Manual runs, `v*` tags and weekday 09:00 UTC Renovate runs make the
    [same checks](image-publication.md#publish-and-release). A weekday run
    releases by itself only when every change since the last release came from Renovate and none touches the
-   database image. A successful release marks the commit with Git tag `stable`.
+   database image or a package that owns database tables (Payload, `pg`, Drizzle, Better Auth).
+   A successful release marks the commit with Git tag `stable`.
 3. The server pins the new digests in infra and deploys them, normally within 10 minutes. Check the live
    sites.
 
 Roll back with Actions → **release** and an older `commit`, not with a `v*` tag (tags are for new releases
 only: they run the `release.yml` of the tagged commit). Check that the database is still compatible first. Registry tags move one at a time, so if a release run fails partway, run it again.
 
+**Every release, automatic ones included, briefly restarts the database container.** Each build gives all six
+images a new digest, also when nothing in the database image changed. The CMS has no database for those seconds.
+
 Before every prod deploy the server dumps the Postgres database (`_snapshots/`, last 3 kept), then waits for
 the healthchecks. If a deploy fails, it restores the previous version and emails the owner.
+
+### When the server rejects a release
+
+The server will not try the rejected images again, but the next release has new images and would bring the
+fault back. So:
+
+1. **Pause automatic releases first:** `git fetch origin main && git push -f origin origin/main:refs/tags/release-hold`
+2. Find the cause (the email and the container logs) and fix it on `main`.
+3. Release current `main` by hand: Actions → **release**. That also ends the pause.
 
 ## Edge and origin protection
 

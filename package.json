@@ -36,7 +36,7 @@
     "cms:test:authorize": "node scripts/authorize-cms-test-resource.mjs",
     "cms:test:guard": "node --test scripts/cms-test-environment.test.mjs",
     "image:verify": "node scripts/verify-image.mjs",
-    "publication:check": "node --test scripts/publish-image.test.mjs scripts/qualified-release.test.mjs",
+    "publication:check": "node --test scripts/publish-image.test.mjs scripts/qualified-release.test.mjs scripts/release.test.mjs",
     "infrastructure:check": "node --test scripts/infrastructure-images.test.mjs",
     "infrastructure:tunnel": "node scripts/verify-tunnel-offline.mjs",
     "check:cms-fast": "pnpm --dir apps/cms lint:no-css && pnpm --dir apps/cms lint:ui-boundary && pnpm --dir apps/cms lint:ui-composition && pnpm --dir apps/cms check:responsive",
