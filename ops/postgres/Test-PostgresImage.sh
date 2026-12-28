@@ -31,9 +31,13 @@ start "$baseline"
 query "CREATE TABLE sentinel(id integer PRIMARY KEY, value text NOT NULL); INSERT INTO sentinel VALUES (1,'native-rebuild-fixture')" >/dev/null
 before=$(query 'SELECT md5(value) FROM sentinel WHERE id=1')
 owner=$(docker exec "$container" stat -c '%u:%g' /var/lib/postgresql/18/docker)
+# Text sorting (libc and ICU versions, database locale) and available extensions: a difference could corrupt
+# existing indexes or break the schema.
+identity="SELECT version() || E'\\n' || (SELECT string_agg(concat_ws(' ', datname, datlocprovider, datcollate, datctype, datlocale, pg_database_collation_actual_version(oid)), ',' ORDER BY datname) FROM pg_database) || E'\\n' || (SELECT md5(string_agg(concat_ws(' ', collname, collprovider, colllocale, pg_collation_actual_version(oid)), ',' ORDER BY oid)) FROM pg_collation) || E'\\n' || (SELECT string_agg(name || ' ' || version, ',' ORDER BY name, version) FROM pg_available_extension_versions)"
+expected=$(query "$identity")
 stop
 start "$candidate"
-[ "$(query 'SHOW server_version_num')" = 180006 ]
+[ "$(query "$identity")" = "$expected" ]
 [ "$(query 'SELECT md5(value) FROM sentinel WHERE id=1')" = "$before" ]
 [ "$(docker exec "$container" stat -c '%u:%g' /var/lib/postgresql/18/docker)" = "$owner" ]
 [ "$(docker exec "$container" id -u postgres)" = 70 ]
@@ -51,4 +55,4 @@ stop
 start "$baseline"
 [ "$(query 'SELECT md5(value) FROM sentinel WHERE id=1')" = "$before" ]
 stop
-printf '%s\n' 'PASS: root privilege drop, populated volume replacement, UID/GID preservation, nonroot restart, logical restore, same-major rollback and graceful signals'
+printf '%s\n' 'PASS: identical server, collations and extensions, root privilege drop, populated volume replacement, UID/GID preservation, nonroot restart, logical restore, same-major rollback and graceful signals'

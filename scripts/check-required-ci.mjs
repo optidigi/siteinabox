@@ -6,8 +6,6 @@ import { cmsTestPlan } from "../apps/cms/tests/_helpers/testPlan.mjs"
 import { infrastructure } from "./infrastructure-images.mjs"
 import { cmsTestPartitions } from "../apps/cms/tests/_helpers/testPlan.mjs"
 import { fileURLToPath } from "node:url"
-import { checkDependencySecurity } from "./check-dependency-security.mjs"
-import { imageApplications, assertImageVerificationEvidence } from "./image-evidence.mjs"
 
 export function expectedCiJobs(matrix) {
   const checks = new Map(matrix.checks.map((check) => [check.id, check]))
@@ -40,13 +38,6 @@ export function assertRequiredCiWorkflow(source, jobs) {
   }
   if (jobs.includes("exchange-worker")) {
     const worker = workflow.jobs["exchange-worker"]
-    const scanner = worker.steps?.find(step => step.with?.name === "dependency-source-evidence")
-    if (!scanner || Object.hasOwn(scanner, "if") || scanner.with.path !== "artifacts/dependency-source") throw new Error("Worker requires the same current-run scanner publisher receipt")
-    const proof = worker.steps?.find(step => step.with?.name === "ci-image-exchange-worker")
-    const directory = "${{ steps.verify.outputs.artifact-path || 'artifacts/no-worker-evidence' }}"
-    const paths = String(proof?.with?.path ?? "").trim().split("\n").map(line => line.trim())
-    const expectedPaths = ["image-*.json", "*.log", "worker-runtime-inventory.json", "worker-dpkg-inventory.txt"].map(file => directory + "/" + file)
-    if (JSON.stringify(paths) !== JSON.stringify(expectedPaths) || proof.with["if-no-files-found"] !== "error") throw new Error("Worker proof requires a flat receipt layout with runtime and OS inventories")
     const archive = worker.steps?.find(step => step.with?.name === "image-exchange-worker")
     if (Object.hasOwn(worker, "if") || !hasRequiredCommand(worker, "node scripts/verify-exchange-worker.mjs") ||
         condition(archive?.if) !== "github.ref == 'refs/heads/main' && github.event_name != 'pull_request'" ||
@@ -90,29 +81,20 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const root = fileURLToPath(new URL("..", import.meta.url))
     const cmsTests = await loadCmsTestReceipts(root)
     assertCmsTestReceipts(cmsTests, cmsTestPlan(root + "/apps/cms"), { sourceSHA: process.env.GITHUB_SHA, runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT })
-    const images = []
-    for (const image of imageApplications) {
-      const evidence = JSON.parse(await readFile("artifacts/ci-images/image-" + image + ".json", "utf8"))
-      assertImageVerificationEvidence({ sha: process.env.GITHUB_SHA, runId: process.env.GITHUB_RUN_ID,
-        attempt: process.env.GITHUB_RUN_ATTEMPT, image }, evidence)
-      images.push(evidence)
-    }
-    await checkDependencySecurity(["--source-evidence", "artifacts/dependency-source/dependency-source.json", "--images", "artifacts/ci-images"])
     await mkdir("artifacts", { recursive: true })
     await writeFile("artifacts/required-ci.json", JSON.stringify({
       cacheMode: process.env.GITHUB_EVENT_PATH ? JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, "utf8")).inputs?.["cache-mode"] ?? "normal" : "normal",
-      evidenceKind: "canonical CI and unpublished packaged-image verification; not deployment/provider proof",
+      evidenceKind: "canonical CI; not deployment/provider proof",
       sourceSHA: process.env.GITHUB_SHA, pullRequestHeadSHA: process.env.PR_HEAD_SHA || null,
       workflow: ".github/workflows/ci.yml", runId: process.env.GITHUB_RUN_ID,
-      runAttempt: process.env.GITHUB_RUN_ATTEMPT, results, images, cmsTests,
+      runAttempt: process.env.GITHUB_RUN_ATTEMPT, results, cmsTests,
     }, null, 2) + "\n")
     if (process.env.GITHUB_STEP_SUMMARY) {
       const seconds = value => Number.isFinite(value) ? (value / 1000).toFixed(1) + "s" : "unavailable"
       const rows = ["## Canonical verification timings", "", "Execution remains fully required; cache inputs do not replace tests or image proof.", "", "| CMS partition | Files | Tests | Execution |", "| --- | ---: | ---: | ---: |",
-        ...cmsTests.map(receipt => `| ${receipt.part} | ${receipt.counts.files} | ${receipt.counts.tests} | ${seconds(receipt.elapsedMs)} |`), "", "| Image | Build | Packaged smoke | Archive/hash | App inventory | Infrastructure inventory |", "| --- | ---: | ---: | ---: | ---: | ---: |",
-        ...images.map(image => `| ${image.application} | ${seconds(image.timings?.buildMs)} | ${seconds(image.timings?.packagedSmokeMs)} | ${seconds(image.timings?.archiveMs)} | ${seconds(image.timings?.applicationInventoryMs)} | ${seconds(image.timings?.infrastructureInventoryMs)} |`)]
+        ...cmsTests.map(receipt => `| ${receipt.part} | ${receipt.counts.files} | ${receipt.counts.tests} | ${seconds(receipt.elapsedMs)} |`)]
       await appendFile(process.env.GITHUB_STEP_SUMMARY, rows.join("\n") + "\n")
     }
-    console.log("Every canonical CI job and exact-source packaged image succeeded")
+    console.log("Every canonical CI job succeeded")
   }
 }

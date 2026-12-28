@@ -3,7 +3,6 @@ import { createHash } from "node:crypto"
 import { cp, lstat, readFile, readdir, readlink, realpath } from "node:fs/promises"
 import path from "node:path"
 import { execFileSync } from "node:child_process"
-import { dependencyIdentities } from "../../../../scripts/collect-dependency-evidence.mjs"
 import { sha256File } from "../../../../scripts/image-artifact.mjs"
 
 export const cmsRoot = path.resolve(import.meta.dirname, "../..")
@@ -62,10 +61,25 @@ export function buildEnvironmentFingerprint(environment) {
   return createHash("sha256").update(JSON.stringify(values)).digest("hex")
 }
 
+/** Hashes of every tracked input that can change the built application. */
+async function sourceIdentities(root) {
+  const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean).sort()
+  const digest = async names => {
+    const entries = []
+    for (const file of names) entries.push({ path: file, sha256: await sha256File(path.join(root, file)) })
+    return { sha256: createHash("sha256").update(JSON.stringify(entries)).digest("hex"), files: entries }
+  }
+  return {
+    graph: await digest(files.filter(file => /^pnpm-(?:lock|workspace)\.yaml$|(?:^|\/)package\.json$/.test(file))),
+    configuration: await digest(files.filter(file => /^(?:apps|packages|scripts|ops|\.github)\//.test(file) ||
+      [".nvmrc", ".dockerignore", ".gitignore", ".npmrc", "tsconfig.json"].includes(file))),
+  }
+}
+
 export async function captureBuiltCmsIdentity() {
   const expectedNode = (await readFile(path.join(repositoryRoot, ".nvmrc"), "utf8")).trim()
   assert.equal(process.versions.node, expectedNode, "Use this checkout's pinned Node runtime")
-  const inputs = await dependencyIdentities(repositoryRoot)
+  const inputs = await sourceIdentities(repositoryRoot)
   return { sourceSHA: execFileSync("git", ["rev-parse", "HEAD"], { cwd: repositoryRoot, encoding: "utf8" }).trim(),
     sourceDirty: Boolean(execFileSync("git", ["status", "--porcelain"], { cwd: repositoryRoot, encoding: "utf8" }).trim()),
     graphHash: inputs.graph.sha256, configurationHash: inputs.configuration.sha256, node: process.versions.node,

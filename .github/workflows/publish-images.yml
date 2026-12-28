@@ -35,7 +35,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       VERIFICATION_RUN_ID: ${{ github.event.workflow_run.id || inputs.verification_run_id }}
-      SIAB_PUBLIC_METADATA_MAX_WAIT_SECONDS: "3660"
     steps:
       - name: Checkout trusted publication policy
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,8 +44,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - name: Require exact-source CI, verified archives and the dependency publication gate
+      - name: Require green CI on exactly this commit and its verified archives
         run: node scripts/publish-image.mjs verify
       - name: Log in to GHCR
         run: printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
@@ -59,11 +57,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: published-images
-          path: |
-            artifacts/published-*.json
-            artifacts/dependency-source.json
-            artifacts/dependency-readiness.json
-            artifacts/dependency-rescan-*/*.json
-            docs/dependency-security.json
+          path: artifacts/published-*.json
           if-no-files-found: error
           retention-days: 90

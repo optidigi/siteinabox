@@ -15,7 +15,7 @@ name: release
 # A release needs the latest main ci run for the commit and its image publication to have succeeded,
 # and all images to exist as sha-<commit> with that commit as revision label.
 #
-# siteinabox: a dependency release gate runs before the Release step; it must pass on the exact commit
+# siteinabox: a security scan runs before the Release step; it must pass on the exact commit
 # and the Release step retags only the image digests the gate scanned. Emergency rollback past the gate:
 # Actions → release, commit=<sha>, override_reason=<why> (see docs/runbooks/image-publication.md).
 on:
@@ -26,7 +26,7 @@ on:
         required: false
         default: ""
       override_reason:
-        description: Emergency only. Releases even if the dependency gate finds blockers (logged with your name). Leave empty normally.
+        description: Emergency only. Releases even if the security scan finds blockers (logged with your name). Leave empty normally.
         required: false
         default: ""
   push:
@@ -117,69 +117,73 @@ jobs:
             [[ -z $not_green ]] || { say "CI on ${commit:0:7} is not green yet: $(tr '\n' ' ' <<<"$not_green")"; return 1; }
           }
           if eligible; then release=1; fi
-          { echo "commit=$commit"; echo "auto=$auto"; echo "release=$release"; echo "node=$(git show "$commit:.nvmrc")"; } >> "$GITHUB_OUTPUT"
+          { echo "commit=$commit"; echo "auto=$auto"; echo "release=$release"; } >> "$GITHUB_OUTPUT"
 
-      # ---- siteinabox: dependency release gate (not part of the shared release template) ----
-      # Scans the exact sha-<commit> images in GHCR and the commit's dependencies with current advisory
-      # data, using the policy and waivers on main. Blocks :stable on known-exploited, critical, and
-      # unwaived high or alias-unresolved findings (grace: advisories under 7 days old only warn).
-      # Unreachable external sources fail closed. Scheduled runs that the gate blocks end with a warning
-      # and release nothing; manual and tag runs fail. See docs/dependency-security.md.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # ---- siteinabox: security gate (not part of the shared release template) ----
+      # Scans the exact sha-<commit> images in GHCR and the commit's lockfile with today's vulnerability data,
+      # using the script and waivers on main. What blocks: docs/dependency-security.md. A scheduled run that
+      # is blocked ends with a warning and releases nothing; manual and tag runs fail.
+      - name: Collect what this release contains
+        id: contents
         if: steps.select.outputs.release == '1'
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        env:
+          COMMIT: ${{ steps.select.outputs.commit }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/candidate
+          git show "$COMMIT:pnpm-lock.yaml" > artifacts/candidate/pnpm-lock.yaml
+          tag=${COMMIT_TAG//\{sha\}/$COMMIT}
+          targets=artifacts/candidate/pnpm-lock.yaml
+          for image in $IMAGES; do targets+=" $image:$tag"; done
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+      - name: Security scan
+        id: scan
         if: steps.select.outputs.release == '1'
+        continue-on-error: true
+        timeout-minutes: 20
+        uses: ./.github/actions/security-scan
         with:
-          node-version: ${{ steps.select.outputs.node }}
-      - name: Dependency release gate
+          level: release
+          targets: ${{ steps.contents.outputs.targets }}
+      - name: Decide on the scan result
         id: gate
         if: steps.select.outputs.release == '1'
-        timeout-minutes: 20
         env:
-          GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ steps.select.outputs.commit }}
           AUTO: ${{ steps.select.outputs.auto }}
+          SCAN: ${{ steps.scan.outcome }}
           OVERRIDE_REASON: ${{ github.event_name == 'workflow_dispatch' && inputs.override_reason || '' }}
         run: |
-          set -uo pipefail
-          status=0
-          node scripts/check-dependency-security.mjs --mode release --candidate "$COMMIT" --registry-tag "${COMMIT_TAG//\{sha\}/$COMMIT}" || status=$?
+          set -euo pipefail
           passed=0
-          if ((status == 0)); then
+          if [[ $SCAN == success ]]; then
             passed=1
           elif [[ $GITHUB_EVENT_NAME == workflow_dispatch && -n ${OVERRIDE_REASON//[[:space:]]/} ]]; then
             # Break-glass (manual runs only): release despite the findings above, leaving a record.
             reason=$(tr '\r\n' '  ' <<<"$OVERRIDE_REASON")
-            echo "::warning title=Dependency release gate overridden::$GITHUB_ACTOR released ${COMMIT:0:7} despite the gate: $reason"
-            { echo "## Dependency release gate OVERRIDDEN"; echo; echo "- Actor: $GITHUB_ACTOR"; echo "- Commit: $COMMIT"; echo "- Reason: $reason"
-              echo "- Findings: see the gate output above and the dependency-release-gate artifact"; } >> "$GITHUB_STEP_SUMMARY"
-            node scripts/check-dependency-security.mjs --mode report --candidate "$COMMIT" --registry-tag "${COMMIT_TAG//\{sha\}/$COMMIT}" || exit 1
+            echo "::warning title=Security gate overridden::$GITHUB_ACTOR released ${COMMIT:0:7} despite the gate: $reason"
+            { echo "## Security gate OVERRIDDEN"; echo; echo "- Actor: $GITHUB_ACTOR"; echo "- Commit: $COMMIT"; echo "- Reason: $reason"; } >> "$GITHUB_STEP_SUMMARY"
             passed=1
           elif ((AUTO)); then
-            echo "::warning title=Dependency release gate::Scheduled release of ${COMMIT:0:7} skipped: the dependency gate blocked it (see the summary)."
-            echo "Scheduled release skipped: the dependency release gate blocked ${COMMIT:0:7}." >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=Security gate::Scheduled release of ${COMMIT:0:7} skipped: the security scan did not pass (see the summary)."
           else
-            exit "$status"
+            echo "The security scan did not pass (see the summary): not releasing." >&2; exit 1
           fi
           if ((passed)); then
-            # The digests the gate scanned; the Release step retags exactly these.
-            jq -r '.imageEvidence[].registryDigest' artifacts/dependency-readiness.json > "$RUNNER_TEMP/gate-digests"
-            [[ $(wc -l < "$RUNNER_TEMP/gate-digests") -gt 0 ]] || exit 1
+            # The digests that were scanned; the Release step retags exactly these. An override needs them too.
+            jq -r '.Metadata.RepoDigests[0] // empty' artifacts/security/siteinabox-*[0-9a-f].json > "$RUNNER_TEMP/gate-digests"
+            [[ $(wc -l < "$RUNNER_TEMP/gate-digests") == "$(wc -w <<<"$IMAGES")" ]] || { echo "Not every image was scanned: not releasing." >&2; exit 1; }
           fi
           { echo "passed=$passed"; echo "commit=$COMMIT"; echo "digests=$RUNNER_TEMP/gate-digests"; } >> "$GITHUB_OUTPUT"
-      - name: Retain dependency release gate evidence
+      - name: Keep the scan report
         if: always() && steps.select.outputs.release == '1'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dependency-release-gate
-          path: |
-            artifacts/dependency-readiness.json
-            artifacts/dependency-report.md
-            artifacts/dependency-source.json
-            artifacts/dependency-registry-*/*.json
+          name: security-scan
+          path: artifacts/security
           if-no-files-found: ignore
           retention-days: 90
-      # ---- end of the siteinabox dependency release gate ----
+      # ---- end of the siteinabox security gate ----
 
       - name: Release
         if: steps.select.outputs.release == '1' && steps.gate.outputs.passed == '1'
@@ -218,10 +222,10 @@ jobs:
             [[ $revision == "$commit" ]] || { say "$image:$tag was not built from ${commit:0:7}: not releasing."; exit 1; }
             echo "$image@$digest" >> released
           done
-          # siteinabox: retag only what the dependency gate passed, for this commit, at the digests it scanned.
-          [[ $GATE_RAN == 1 && $GATE_COMMIT == "$commit" ]] || { say "The dependency release gate did not pass on ${commit:0:7}: not releasing."; exit 1; }
+          # siteinabox: retag only what the security gate passed, for this commit, at the digests it scanned.
+          [[ $GATE_RAN == 1 && $GATE_COMMIT == "$commit" ]] || { say "The security gate did not pass on ${commit:0:7}: not releasing."; exit 1; }
           if ! diff <(sort "$GATE_DIGESTS") <(sort released) >/dev/null; then
-            say "Image digests changed since the dependency gate scanned them: not releasing."; diff <(sort "$GATE_DIGESTS") <(sort released) || true; exit 1
+            say "Image digests changed since the security scan: not releasing."; diff <(sort "$GATE_DIGESTS") <(sort released) || true; exit 1
           fi
           node scripts/qualified-release.mjs "$commit" > m/verified.json
           jq -se --arg sha "$commit" 'length == 1 and .[0].sha == $sha' m/verified.json >/dev/null

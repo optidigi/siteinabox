@@ -69,33 +69,6 @@
         }
       ],
       "verificationOnly": true
-    },
-    "cloudflared": {
-      "version": "2026.10.5",
-      "reference": "docker.io/cloudflare/cloudflared:2026.10.5@sha256:1b1d34d0a9c0bfca9de72db8460d328db3f19edd2b96169114e3e893a97bbe53",
-      "platforms": [
-        {
-          "digest": "sha256:85b1ec2fdc5b311d309abd268f70eef071a595f011a38bf878938af25d084d17",
-          "platform": {
-            "architecture": "amd64",
-            "os": "linux"
-          }
-        },
-        {
-          "digest": "sha256:c75fbcc513fc799d9b3a5607a56385e1b909448db5ced5abc65043a64394b85d",
-          "platform": {
-            "architecture": "arm64",
-            "os": "linux"
-          }
-        }
-      ],
-      "verificationOnly": true,
-      "createdAt": "2026-10-27T13:39:18.05571022Z",
-      "releaseUrl": "https://github.com/cloudflare/cloudflared/releases/tag/2026.10.5",
-      "nativeAmd64Sha256": "sha256:e1bc0cf084fd9e590554fe769a86b1db46701c3f847a43d902f7b974a4e16298",
-      "sourceRevision": "99b2eb2c0152862af2b1abf7c7b4e2170a46b9fe",
-      "goJoseVersion": "4.1.6",
-      "certificateBundleSha256": "5961c0a3c65459931c023e0075c09733f09aea4ca439cb85bc4a08bb4f3f568b"
     }
   },
   "actions": [
@@ -121,5 +94,5 @@
     "releaseUrl": "https://github.com/moby/buildkit/releases/tag/v0.34.1",
     "publishedAt": "2026-10-20T22:04:56Z"
   },
-  "renovateManaged": "Base images (node, postgres, nginx, docker/dockerfile, golang, CI Playwright) and Action commits are pinned only where they are used; Renovate updates them and scripts/infrastructure-images.mjs reads them from there."
+  "renovateManaged": "Base images (node, postgres, nginx, docker/dockerfile, cloudflared, CI Playwright) and Action commits are pinned only where they are used; Renovate updates them and scripts/infrastructure-images.mjs reads them from there."
 }

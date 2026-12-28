@@ -17,8 +17,6 @@ test("reviewed images have immutable publisher identities and the production arc
     // Hand-reviewed entries record their platforms; Renovate-managed pins are proven amd64 by the CI image builds.
     if (image.platforms) assert.ok(image.platforms.some(({ platform }) => platform.os === "linux" && platform.architecture === "amd64"))
   }
-  assert.equal(infrastructure.nativeBuilder.buildOnly, true)
-  assert.match(infrastructure.nativeBuilder.reference, /^docker\.io\/library\/golang:\d+\.\d+(?:\.\d+)?-alpine@sha256:[a-f0-9]{64}$/)
   assert.equal(infrastructure.images.node.version, source(".nvmrc").trim())
   assert.equal(infrastructure.images.postgres.version.split(".")[0], "18", "No implicit database-major upgrade")
   assert.equal(infrastructure.images["postgres-rehearsal-baseline"].verificationOnly, true)
@@ -41,9 +39,7 @@ test("all application builders and runners use the reviewed immutable bases", ()
   }
   for (const app of ["cms", "renderer"]) {
     const refs = [...source("apps/" + app + "/Dockerfile").matchAll(/^FROM (\S+)/gm)].map((match) => match[1])
-    // Only the renderer ships a rebuilt compiler, so only it needs the native builder.
-    const native = app === "renderer" ? [infrastructure.nativeBuilder.reference.replace("docker.io/library/", "")] : []
-    assert.deepEqual(refs, [...native, shortRef("node"), shortRef("node")], app)
+    assert.deepEqual(refs, [shortRef("node"), shortRef("node")], app)
   }
   const landing = source("apps/landing/Dockerfile")
   assert.equal(landing.match(/^ARG NODE_VERSION=(\S+)/m)?.[1], shortRef("node").slice("node:".length))
@@ -61,11 +57,7 @@ test("database and tunnel pins agree across Compose and CI without renaming pers
   for (const file of ["apps/cms/docker-compose.yml", "apps/renderer/compose.yml"]) {
     assert.ok(source(file).includes("image: ghcr.io/optidigi/siteinabox-cloudflared@${SIAB_CLOUDFLARED_IMAGE_DIGEST:?Set the approved owned cloudflared digest}"), file)
   }
-  assert.equal(source("ops/cloudflared/Dockerfile").match(/^FROM (golang:\S+)/m)?.[1], infrastructure.nativeBuilder.reference.replace("docker.io/library/", ""))
-  assert.equal(source("ops/cloudflared/Dockerfile").match(/^FROM (node:\S+)/m)?.[1], shortRef("node"))
-  assert.ok(source("ops/cloudflared/build.sh").includes("git checkout --quiet --detach " + infrastructure.images.cloudflared.sourceRevision))
-  assert.ok(source("ops/cloudflared/derived.mod").includes("github.com/go-jose/go-jose/v4 v" + infrastructure.images.cloudflared.goJoseVersion))
-  assert.ok(source("ops/cloudflared/Test-Trust.go").includes(infrastructure.images.cloudflared.certificateBundleSha256))
+  assert.match(infrastructure.images.postgres.reference, /:18\.\d+-alpine3\.24@/, "A new Alpine changes ICU and musl, and with them the order inside existing indexes")
   assert.ok(source("apps/cms/docker-compose.yml").includes("name: siab-payload_postgres-data"))
   assert.ok(source("apps/cms/docker-compose.yml").includes("postgres-data:/var/lib/postgresql"))
   assert.ok(source("apps/cms/docker-compose.local.yml").includes("siteinabox-cms-postgres-dev:/var/lib/postgresql"))

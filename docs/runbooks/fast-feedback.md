@@ -59,25 +59,6 @@ apply the user's model/effort settings in actual tool options. Use an owning PR
 watcher and end the turn during waits. Handle stale notifications once against the
 current head; a stale failure does not invalidate newer receipts or justify a rerun.
 
-## Compare and admit evidence
-
-```bash
-pnpm dependency:compare before.json after.json
-# Optional arguments: before-image-directory after-image-directory
-pnpm ci:receipts DIRECTORY --head FULL_PR_SHA --run RUN_ID --attempt N
-```
-
-The comparison writes `artifacts/dependency-comparison.json` and prints counts of
-changed inputs, advisories, publisher facts and optional raw-image/native evidence.
-It is not approval, freshness or admission. Existing gates remain authoritative.
-
-Download `ci-image-*`, `dependency-source-evidence` and `required-ci-evidence` from
-the same canonical run into DIRECTORY. The inspector validates current inputs and
-policy bytes, fresh source evidence, run/attempt, raw image hashes, reconstructed
-findings and native assessments. It writes `artifacts/ci-evidence-inspection.json`.
-Verify live GitHub checks, base/tree, reviews and delivery controls separately.
-Neither tool refreshes expiry, clears blockers or authorizes publication.
-
 Measure focused-failure latency, broad build/browser cycles, review rounds, CI
 critical path, model input/output and escaped defects. Target one working-candidate
 qualification and one final canonical CI cycle; failures or changed inputs can

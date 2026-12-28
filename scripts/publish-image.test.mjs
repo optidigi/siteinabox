@@ -17,18 +17,16 @@ test("publication accepts only main workflow runs with an exact source and run",
 const verification = { id: 42, run_attempt: 1, head_sha: sha, head_branch: "main", event: "push", status: "completed", conclusion: "success", path: ".github/workflows/ci.yml" }
 const jobs = [{ name: "package-quality", status: "completed", conclusion: "success" }]
 
-test("publication binds the smoke evidence and image archive to the selected source and run attempt", () => {
-  const evidence = { application: "cms", sourceSHA: sha, tag: "siab-verify-deadbeef-" + sha + ":cms",
-    verificationRunId: "42", verificationRunAttempt: "1", imageId: "sha256:" + "b".repeat(64),
-    archiveSha256: "c".repeat(64), archiveIdentity: { configDigest: "sha256:" + "b".repeat(64), manifestDigest: null, tag: "siab-verify-deadbeef-" + sha + ":cms", sourceSHA: sha, os: "linux", architecture: "amd64", rootfsDiffIds: ["sha256:" + "d".repeat(64)] }, nodeVersion: "24.22.0", buildNodeLts: "Krypton", nodeLts: "Krypton", packagedSmoke: "passed", publishable: true, published: false }
-  assertImageArtifact(request, verification, "cms", evidence, "c".repeat(64))
+test("publication accepts only the archive this CI run verified for this commit", () => {
+  const receipt = { application: "cms", sourceSHA: sha, tag: "siab-verify-deadbeef-" + sha + ":cms",
+    verificationRunId: "42", verificationRunAttempt: "1", archiveSha256: "c".repeat(64), publishable: true }
+  assertImageArtifact(request, verification, "cms", receipt, "c".repeat(64))
   for (const change of [{ sourceSHA: "b".repeat(40) }, { verificationRunId: "43" }, { verificationRunAttempt: "2" },
-    { application: "site" }, { packagedSmoke: "failed" }, { publishable: false }, { published: true },
-    { tag: "ghcr.io/unrelated:latest" }, { imageId: "unbound" }]) {
-    assert.throws(() => assertImageArtifact(request, verification, "cms", { ...evidence, ...change }, "c".repeat(64)))
+    { application: "site" }, { publishable: false }, { archiveSha256: "d".repeat(64) }]) {
+    assert.throws(() => assertImageArtifact(request, verification, "cms", { ...receipt, ...change }, "c".repeat(64)))
   }
-  assert.throws(() => assertImageArtifact(request, verification, "site", evidence, "c".repeat(64)))
-  assert.throws(() => assertImageArtifact(request, verification, "cms", evidence, "d".repeat(64)))
+  assert.throws(() => assertImageArtifact(request, verification, "site", receipt, "c".repeat(64)))
+  assert.throws(() => assertImageArtifact(request, verification, "cms", { ...receipt, archiveSha256: undefined }, undefined))
 })
 
 test("publication requires the selected main ci run and every exact-source canonical CI job", () => {

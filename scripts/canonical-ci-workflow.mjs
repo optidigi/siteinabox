@@ -70,9 +70,6 @@ export function assertCanonicalImageWorkflow(source) {
     } else if (upload && step.with?.name === "image-cloudflared") {
       cloudflaredArchives++
       if (condition(step.if) !== "matrix.app == 'cms' && " + mainArchiveCondition || step.with.path !== "${{ steps.verify.outputs.cloudflared-artifact-path }}" || step.with["if-no-files-found"] !== "error" || step.with["compression-level"] !== 0 || step.with["retention-days"] !== 7) fail("owned cloudflared archive requires the same trusted CMS producer and retention")
-    } else if (upload && step.with?.name === "ci-dependency-diagnostics-${{ matrix.app }}") {
-      if (condition(step.if) !== "always()" || step.with["if-no-files-found"] !== "ignore" ||
-          !equal(String(step.with.path).trim().split(/\s+/), ["artifacts/siab-verify-*/image-*.json", "artifacts/siab-verify-*/image-*.log"])) fail("failure diagnostics must retain only scanner reports")
     } else if (Object.hasOwn(step, "if") && !(step.uses?.startsWith("actions/cache@") && condition(step.if) === cacheCondition)) {
       fail("verification steps cannot be conditional")
     }
@@ -80,8 +77,10 @@ export function assertCanonicalImageWorkflow(source) {
       verifiers++
       if (step.id !== "verify" || Object.hasOwn(step, "if")) fail("image verification must be unconditional")
     }
-    if (upload && step.with?.name === "ci-image-${{ matrix.app }}" && step.with["if-no-files-found"] !== "error") fail("image evidence is mandatory")
   }
-  if (archives !== 1 || postgresArchives !== 1 || cloudflaredArchives !== 1 || verifiers !== 1 || !(job.steps ?? []).some(step => step.with?.name === "ci-image-${{ matrix.app }}")) fail("exactly one verifier, archive export and mandatory evidence upload are required")
+  if (archives !== 1 || postgresArchives !== 1 || cloudflaredArchives !== 1 || verifiers !== 1) fail("exactly one verifier and archive export are required")
+  for (const [name, targets] of [["package-quality", "pnpm-lock.yaml"], ["image-verification", "artifacts/siab-verify-*/image-*.tar"], ["exchange-worker", "${{ steps.verify.outputs.artifact-path }}/image-exchange-worker.tar"]]) {
+    if (!workflow.jobs[name]?.steps?.some(step => step.uses === "./.github/actions/security-scan" && !Object.hasOwn(step, "if") && equal(step.with, { level: "ci", targets }))) fail("the security scan must cover " + name)
+  }
   return workflow
 }

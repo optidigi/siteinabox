@@ -27,14 +27,8 @@ docker run --rm --entrypoint pwsh \
   -File /tests/contract.ps1 -WorkerPath /app/Invoke-ExchangeWorker.ps1
 ```
 
-The Dockerfile pins Ubuntu and PowerShell 7.6.9 by package SHA256 and services
-inherited Ubuntu packages during build. The verified upstream DEB runs .NET
-10.0.14; this is not a claim about every bundled module DLL. Packaged qualification
-retains recursive runtime/module file hashes and managed assembly/file/product
-metadata, plus the complete dpkg inventory, bound by hashes in the worker receipt.
-Alternate-platform and duplicate copies are retained. Unmapped DLLs remain
-explicit metadata gaps; independent native analysis and package/advisory mapping
-are still required. Inventory collection does not grant release clearance.
+The Exchange module brings its own older copies of some .NET libraries. PowerShell loads its own patched copy
+where it has one; `Test-HostAssemblies.ps1` checks that in the built image. `.trivyignore.yaml` relies on it.
 
 The Dockerfile pins Ubuntu and the PowerShell package SHA256. `modules.json`
 pins the Exchange module and its PowerShellGet/PackageManagement dependencies by
@@ -54,8 +48,7 @@ Exchange module and `dig`. Scan/review OS and PowerShell/module dependencies
 through the deployment security process, then retain the image archive, hashes,
 source revision and smoke evidence. Publish only those approved bytes under
 `ghcr.io/optidigi/siteinabox-exchange-worker` and record its immutable digest.
-The shared publisher consumes this worker archive with runtime/module/dpkg
-provenance and the same exact-source/rescan/approval gates as the other images.
+The shared publisher handles this worker archive like the other images.
 No worker image is published or deployed by this implementation task.
 
 ## Runtime

@@ -1,17 +1,13 @@
 import { execFileSync } from "node:child_process"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
-import { isDeepStrictEqual } from "node:util"
 import { expectedHostedJobs } from "./check-required-ci.mjs"
-import { checkDependencySecurity } from "./check-dependency-security.mjs"
-import { imageApplications, assertImageVerificationEvidence } from "./image-evidence.mjs"
-import { readImageArchiveIdentity, assertLoadedImageIdentity } from "./image-archive-identity.mjs"
-import { sha256File } from "./image-artifact.mjs"
+import { imageApplications, sha256File } from "./image-artifact.mjs"
 
 // Publishes every image of one green main CI run as ghcr.io/<owner>/siteinabox-<image>:sha-<commit>
 // and :main, from the archives CI verified (never rebuilt). release.yml later re-tags the same
 // sha-<commit> manifests as :stable for production.
-//   node scripts/publish-image.mjs verify   exact-source CI, archive bytes and dependency release gate
+//   node scripts/publish-image.mjs verify   green CI on exactly this commit, and the archives it verified
 //   node scripts/publish-image.mjs push     re-check each archive, load it and push both tags
 const directory = "artifacts/candidate"
 
@@ -37,11 +33,11 @@ export function assertVerifiedSource(request, verification, jobs, expectedJobs) 
   }
 }
 
-export function assertImageArtifact(request, verification, image, evidence, archiveSha256) {
-  assertImageVerificationEvidence({ sha: request.sha, runId: request.verificationRunId,
-    attempt: String(verification.run_attempt), image }, evidence)
-  if (evidence.archiveSha256 !== archiveSha256 || evidence.publishable !== true) {
-    throw new Error("Image archive does not match the verified bytes or publication build inputs: " + image)
+export function assertImageArtifact(request, verification, image, receipt, archiveSha256) {
+  if (receipt.application !== image || receipt.sourceSHA !== request.sha || receipt.publishable !== true ||
+      receipt.verificationRunId !== request.verificationRunId || receipt.verificationRunAttempt !== String(verification.run_attempt) ||
+      !/^[a-f0-9]{64}$/.test(archiveSha256 ?? "") || receipt.archiveSha256 !== archiveSha256) {
+    throw new Error("Image archive is not the one this CI run verified for publication: " + image)
   }
 }
 
@@ -81,32 +77,23 @@ export async function verifyPublication() {
     execFileSync("gh", ["run", "download", request.verificationRunId, "--repo", client.repository, "--name", "image-" + image, "--dir", directory], { timeout: 600000, stdio: "inherit" })
     await verifiedArchive(request, verification, image)
   }
-  // Publish mode rescans the exact archives and blocks on known-exploited or critical production/image findings,
-  // failed verification or incomplete coverage, and unavailable external evidence. Other high findings only block
-  // the :stable release (release.yml).
-  await checkDependencySecurity(["--mode", "publish", "--candidate", request.sha, "--images", directory, "--archive-dir", directory])
-  console.log("Exact-source CI, every image archive and the dependency release gate verified for " + request.sha)
+  console.log("Green CI and every image archive verified for " + request.sha)
 }
 
 export async function pushImages() {
   const client = github()
   const { request, verification } = await verifiedRequest(client)
-  const readiness = JSON.parse(await readFile("artifacts/dependency-readiness.json", "utf8"))
-  if (readiness.sourceSHA !== request.sha || readiness.mode !== "publish" || readiness.publicationCleared !== true) throw new Error("Dependency publication gate did not clear this candidate")
   const docker = (args) => execFileSync("docker", args, { encoding: "utf8" })
   const owner = client.repository.split("/")[0].toLowerCase()
   const summary = []
   for (const image of imageApplications) {
-    const evidence = await verifiedArchive(request, verification, image)
-    const archive = directory + "/image-" + image + ".tar"
-    const identity = readImageArchiveIdentity({ archive, tag: evidence.tag, sourceSHA: request.sha })
-    if (!isDeepStrictEqual(identity, evidence.archiveIdentity)) throw new Error("Publication archive identity differs from verified bytes: " + image)
-    docker(["load", "--input", archive])
-    const loaded = JSON.parse(docker(["image", "inspect", evidence.tag]))[0]
-    assertLoadedImageIdentity(identity, loaded)
+    const { tag: verifiedTag } = await verifiedArchive(request, verification, image)
+    docker(["load", "--input", directory + "/image-" + image + ".tar"])
+    const loaded = JSON.parse(docker(["image", "inspect", verifiedTag]))[0]
+    if (loaded.Config?.Labels?.["org.opencontainers.image.revision"] !== request.sha) throw new Error("Image was not built from " + request.sha + ": " + image)
     const repository = "ghcr.io/" + owner + "/siteinabox-" + image
     for (const tag of ["sha-" + request.sha, "main"]) {
-      docker(["tag", evidence.tag, repository + ":" + tag])
+      docker(["tag", verifiedTag, repository + ":" + tag])
       execFileSync("docker", ["push", "--quiet", repository + ":" + tag], { stdio: "inherit" })
     }
     const digests = JSON.parse(docker(["image", "inspect", "--format", "{{json .RepoDigests}}", repository + ":sha-" + request.sha]))
@@ -115,14 +102,12 @@ export async function pushImages() {
     // Resolve the pushed digest independently before recording it.
     docker(["pull", "--quiet", digest])
     const pinned = JSON.parse(docker(["image", "inspect", digest]))[0]
-    if (pinned.Id !== loaded.Id || !isDeepStrictEqual(pinned.RootFS, loaded.RootFS) ||
-        pinned.Config?.Labels?.["org.opencontainers.image.revision"] !== request.sha) {
+    if (JSON.stringify(pinned.RootFS) !== JSON.stringify(loaded.RootFS) || pinned.Config?.Labels?.["org.opencontainers.image.revision"] !== request.sha) {
       throw new Error("Published digest differs from the verified image: " + image)
     }
-    await writeFile("artifacts/published-" + image + ".json", JSON.stringify({ ...evidence, dependencyReadiness: readiness,
-      publishedImageId: loaded.Id, published: true, registryDigest: digest, tags: ["sha-" + request.sha, "main"],
+    await writeFile("artifacts/published-" + image + ".json", JSON.stringify({ application: image, sourceSHA: request.sha, registryDigest: digest, tags: ["sha-" + request.sha, "main"],
       publicationRunId: process.env.GITHUB_RUN_ID }, null, 2) + "\n")
-    docker(["image", "rm", evidence.tag, repository + ":sha-" + request.sha, repository + ":main"])
+    docker(["image", "rm", verifiedTag, repository + ":sha-" + request.sha, repository + ":main"])
     summary.push("- " + image + ": " + digest)
   }
   const text = "Published " + request.sha + " as :sha-" + request.sha + " and :main\n" + summary.join("\n") + "\n"

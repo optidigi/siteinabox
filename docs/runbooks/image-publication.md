@@ -3,7 +3,7 @@
 Canonical `ci.yml` builds and smoke-tests all six owned images on pull
 requests, main pushes and manual verification runs. It uses read-only permissions,
 no registry login and no registry cache exports. Trusted main runs additionally
-retain the verified TAR archives; PR runs retain JSON/raw-scan evidence only. `pnpm publication:check` protects this boundary and tests
+retain the verified TAR archives; pull request runs retain no archive. `pnpm publication:check` protects this boundary and tests
 the publication admission checks. The canonical CI image matrix and
 `required-ci` remain required evidence; see
 [protected delivery](protected-delivery.md).
@@ -14,43 +14,21 @@ The application matrix remains CMS, renderer and landing. The CMS verifier also
 builds the owned PostgreSQL recipe, runs its lifecycle/recovery contract and uses
 those bytes for actual CMS migration/restart/logical-restore checks. Its trusted
 main run exports a separate `image-postgres` artifact. The existing parallel
-worker job exports `image-exchange-worker`; it retains runtime/module/dpkg and
-shared scanner evidence rather than inventing Node runtime fields.
+worker job exports `image-exchange-worker`; it is built and tested in its own job.
 
-The same CMS producer builds `ops/cloudflared/Dockerfile` and exports
-`image-cloudflared`. It builds the exact upstream source with a frozen module
-graph containing the go-jose security fix. The static runtime ships a pinned
-publisher CA bundle, with positive/negative Go TLS trust tests and explicit
-rejection of the compromised roots. Packaged checks cover nonroot execution,
-both ingress configurations, catch-all rejection, metrics startup and graceful
-SIGTERM with a synthetic token and no network access. This is an owned build,
-not an unchanged Cloudflare publisher image; source, module and license notices
-remain in the archive.
+The same CMS producer builds `ops/cloudflared/Dockerfile` and exports `image-cloudflared`: Cloudflare's own
+image, pinned by digest, set to run as a normal user. The check runs both tunnel configurations without
+network access and confirms the health command and a clean stop.
 
-The aggregate and dependency review bind the same six owned image records.
 The vendor PostgreSQL image is a build/rehearsal input, not the production image
 being promoted. Source production Compose requires `SIAB_POSTGRES_IMAGE_DIGEST`
 from a published owned image; local test Compose retains its vendor
 baseline. Both tunnel services require a published `SIAB_CLOUDFLARED_IMAGE_DIGEST`.
 Updating source Compose does not change an installed production stack.
 
-Each saved archive binds the selected tag (or immutable vendor reference),
-source, platform, config, layers and rootfs. Docker may expose a config digest,
-platform manifest digest or parent index digest as the loaded image ID. Nested
-OCI indexes are hash-verified through the selected AMD64 manifest; vendor
-collection also checks the observed registry reference. If Docker exports only
-the platform image, collection retains hash-verified immutable registry root and
-platform manifests, binds their config and layer/rootfs identities to the archive,
-and preserves that proof for offline rescanning. No parent index is invented. Admission verifies the actual relationship, preserves both identities,
-and records the observed publication image ID separately. The scanner continues
-to report the archive config identity; its output is never rewritten.
-
-Publication always covers all six images of one commit, and the complete
-release assessment rescans every archive from that exact-source run.
-Worker managed/native mapping gaps are concrete blockers, not a clean scan.
-The canonical risk evaluator consumes validated findings and finite coverage
-requirements. Accountable lower-risk tracking and scoped nonaffected evidence
-never replace source/byte/run verification.
+Each archive has a receipt with the commit, CI run, archive SHA-256 and test results. Publication requires
+all of them to match and always covers all six images of one commit. Vulnerabilities are handled by the
+[security scan](../dependency-security.md), not by the receipts.
 
 ## Verify
 
@@ -93,11 +71,7 @@ requires:
   canonical job (all test partitions, all image variants and `required-ci`)
   completed green; missing, failed, cancelled or skipped work blocks;
 - for each of the six images, archive bytes, source, image, run and attempt that
-  match the CI evidence, a passed packaged smoke and publishable build inputs;
-- the dependency publication gate (`--mode publish`) over a fresh rescan of all
-  six archives. It blocks on known-exploited or critical production/image
-  findings, coverage gaps and unreachable external sources. Other high findings
-  only warn here; they block the release to `:stable`.
+  match the receipt, a passed packaged smoke and publishable build inputs.
 
 `node scripts/publish-image.mjs push` then re-checks each archive, loads it,
 checks the loaded image ID against the archive identity and pushes
@@ -126,54 +100,50 @@ commit may not have in its current form. Roll back through Actions → release. 
 job move the git tag `stable` to a commit whose workflow files differ from main's; the images are
 then released and the run summary gives the command to move the tag by hand.
 
-The manifests are copied unchanged. The dependency override cannot bypass these checks. Rollback
+The manifests are copied unchanged. The emergency override cannot bypass these checks. Rollback
 does not depend on workflow artifacts, so their 90-day expiry does not limit it. A backfill also
 moves the `:main` registry tag.
 
-Before re-tagging, its dependency release gate scans the commit's `sha-<commit>`
-images and dependencies (`--mode release`) and blocks on unwaived high findings
-too; see [what blocks where](../dependency-security.md#what-blocks-where). The
-Release step retags only the digests the gate scanned. A `v*` tag runs the
-workflow file of the tagged commit, so tagging a commit from before the gate
-releases it ungated; use Actions → release instead.
+Before re-tagging, it runs the [security scan](../dependency-security.md) on the commit's
+`sha-<commit>` images and lockfile, and re-tags only the digests that were scanned. A `v*` tag runs the
+workflow file of the tagged commit, so an old commit would run an old gate; use Actions → release instead.
 See [production server](production-server.md#releasing).
 
-### Emergency rollback past the dependency gate
+### Emergency rollback past the security scan
 
-A rollback to an older commit can fail the gate on today's advisories or
-security floors. If production must roll back anyway:
+A rollback to an older commit can fail on today's findings. If production must roll back anyway:
 
 1. Actions → release → Run workflow, with `commit` set to the commit to restore.
 2. Set `override_reason` to why, including the incident or issue link.
 
-The gate still scans and reports. It doesn't block. Your name, the reason and the
-findings are written to the run summary, a warning annotation and the
-`dependency-release-gate` artifact. Then fix forward or add waivers. The override
-is ignored on scheduled runs and tag pushes.
+The scan still runs and reports but does not block. Your name, the reason and the findings are written to
+the run summary and the `security-scan` artifact. Then fix forward. Scheduled runs and tag pushes ignore
+the override. Every image must still have been scanned, so it does not help when the registry or the
+scanner is unavailable.
 
-## Public publisher metadata and quota resets
+## Database image
 
-Public metadata remains credential-free first. In publication, the collector may
-wait once for GitHub's advertised anonymous quota reset (including Retry-After),
-within a 61-minute budget, then retry the same public endpoint anonymously.
-This follows [GitHub's rate-limit guidance](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api#rate-limit-errors).
-Authenticated access can be IP-restricted even when
-[anonymous public access is supported](https://docs.github.com/en/enterprise-cloud@latest/organizations/keeping-your-organization-secure/managing-allowed-ip-addresses-for-your-organization).
-Do not add credentials, switch endpoints/IPs to evade a limit, or replace fresh
-advisory data with cached facts. Missing/invalid reset headers, an excessive wait,
-a second failed request and ordinary permission refusals fail closed. Network
-errors, timeouts, 5xx and unexplained 429 responses are first retried with
-backoff. Only canonical CI (`SIAB_EXTERNAL_FETCH=warn`) may then continue with a
-warning; publication and release fail closed.
+`ops/postgres/Dockerfile` is the official PostgreSQL image on Alpine, plus Alpine's current security fixes.
+The official image includes a helper, `gosu`, built with an old Go version that has known vulnerabilities.
+We replace it with Alpine's `su-exec`, which does the same job: start as root, then continue as `postgres`.
 
-The publication job is bounded to 90 minutes to accommodate that
-provider reset plus archive verification. No freshness, risk or archive
-identity check is skipped while waiting. Other collectors retain the existing
-confirmed-quota authenticated CLI fallback unless this bounded-wait mode is
-explicitly selected. The publication concurrency group has one pending slot: when
-several merges land quickly, an older pending run is cancelled and the newest
-commit is published. Dispatch `publish-images` with that older run ID if its
-`sha-` images are needed.
+CI compares the image with the official one (server version, collations, ICU version and available
+extensions) and moves a filled database from 18.4 to it. Renovate never merges a change to this image.
+Before merging one:
+
+- Read the PostgreSQL release notes of every version in between for `REINDEX` or other manual steps.
+- Keep the Alpine version (`-alpine3.24`) the same in a minor update. A new Alpine changes ICU, which can
+  change sort order and then needs a `REINDEX` of text indexes.
+- A new major version needs its own migration plan.
+
+PostgreSQL 18.7 is waiting for this review: it fixes security problems, and its notes ask to check some
+indexes for corruption.
+
+## When publications overlap
+
+Only one publication waits at a time: when several merges land quickly, an older waiting run is cancelled and
+the newest commit is published. Dispatch `publish-images` with the older CI run ID if its `sha-` images are
+needed.
 
 ## Bootstrap and installed controls
 
