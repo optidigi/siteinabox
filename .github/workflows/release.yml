@@ -87,6 +87,10 @@ jobs:
 
           eligible() {
             ((auto)) || return 0
+            if git show-ref --verify --quiet refs/tags/release-hold; then
+              say "Automatic release paused after rollback. Release current main manually to resume."
+              return 1
+            fi
             [[ -n $prev ]] || { say "No release yet: the first one is manual."; return 1; }
             [[ $prev != "$commit" ]] || { say "Nothing new since the last release (${prev:0:7})."; return 1; }
             git merge-base --is-ancestor "$prev" "$commit" || { say "main does not contain the last release: release by hand."; return 1; }
@@ -210,6 +214,9 @@ jobs:
           node scripts/qualified-release.mjs "$commit" > m/verified.json
           jq -se --arg sha "$commit" 'length == 1 and .[0].sha == $sha' m/verified.json >/dev/null
           jq -r '"Verified CI run \(.ci), attempt \(.attempt), publication \(.publication), attempt \(.publicationAttempt)."' m/verified.json >> "$GITHUB_STEP_SUMMARY"
+          if (( !auto )) && [[ $commit != "$(git rev-parse origin/main)" ]]; then
+            git push -fq origin "$commit:refs/tags/release-hold"
+          fi
           i=0
           for image in $IMAGES; do
             i=$((i+1)); repo=${image#ghcr.io/}
@@ -221,5 +228,8 @@ jobs:
 
           git tag -f stable "$commit"
           git push -fq origin refs/tags/stable
-          say "Released $commit as :stable$( ((auto)) && echo ' (automatic: Renovate updates only)'). Prod follows within ~5 minutes:"
+          if (( !auto )) && [[ $commit == "$(git rev-parse origin/main)" ]] && git show-ref --verify --quiet refs/tags/release-hold; then
+            git push -q origin :refs/tags/release-hold
+          fi
+          say "Released $commit as :stable$( ((auto)) && echo ' (automatic: Renovate updates only)'). Host approval and rollout verification pending:"
           sed 's/^/- /' released >> "$GITHUB_STEP_SUMMARY"
