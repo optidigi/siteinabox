@@ -40,7 +40,7 @@ For a reviewed manual retry after correcting a permanent address/provider
 failure, run the production-shipped command with the delivery id or stable key:
 
 ```bash
-docker exec siteinabox-cms node /app/dist-runtime/retry-legal-notification.bundled.mjs <delivery-id-or-notification-key>
+docker exec siteinabox-cms-prod-web-1 node /app/dist-runtime/retry-legal-notification.bundled.mjs <delivery-id-or-notification-key>
 ```
 
 The command refuses sent/cancelled deliveries and preserves the attempt count;
@@ -160,6 +160,9 @@ Current production environment requirements:
 | Transfer-code encryption | Set one stable, backed-up `DOMAIN_MIGRATION_ENCRYPTION_KEY`; rotating it without re-encrypting active secrets makes transfer codes unreadable. |
 | Bootstrap/debug gates | Keep `BOOTSTRAP_TOKEN` and `ENABLE_GRAPHQL_PLAYGROUND` unset unless there is a temporary operator-approved reason. |
 
+The production containers are `siteinabox-cms-prod-web-1` (CMS), `siteinabox-cms-prod-db-1` (PostgreSQL) and
+`siteinabox-cms-prod-exchange-worker-1`.
+
 ## Database migrations
 
 Migrations apply automatically on container start. The image's entrypoint
@@ -174,7 +177,7 @@ Before every production deploy the server makes a database dump ([production ser
 Do not hand-edit migration state or run ad hoc SQL.
 
 - **Fresh DB:** the first start creates the schema. Watch
-  `docker logs siteinabox-cms` to see `[migrate-on-boot] N migration(s) applied`.
+  `docker logs siteinabox-cms-prod-web-1` to see `[migrate-on-boot] N migration(s) applied`.
 - **Existing DB:** subsequent boots log `[migrate-on-boot] no pending
   migrations` (sub-second) and proceed to the Next standalone server.
 - **Migration failure:** its transaction rolls back, the container does not become healthy and the server
@@ -273,9 +276,9 @@ checkout rather than deleting files inside a running container.
 runs `migrate-on-boot.mjs` before the Next standalone server, but if Postgres wasn't
 healthy yet (or migrate hit a SQL error) the schema isn't there.
 
-**Fix:** Inspect `docker logs siteinabox-cms` for the `[migrate-on-boot]`
+**Fix:** Inspect `docker logs siteinabox-cms-prod-web-1` for the `[migrate-on-boot]`
 lines. If the issue was transient (Postgres slow to come up), `docker
-compose restart siteinabox-cms` re-runs migrate. If the SQL itself is the
+restart siteinabox-cms-prod-web-1` re-runs migrate. If the SQL itself is the
 problem, fix the offending migration file, rebuild and redeploy.
 
 ### Issue: `/api/health` returns `dataDir: unwritable`
@@ -456,7 +459,7 @@ runs an in-process cron worker.
 Tail the Payload container logs and grep for `purge-stale-form-submissions`:
 
 ```sh
-docker logs -f siteinabox-cms | grep purge-stale-form-submissions
+docker logs -f siteinabox-cms-prod-web-1 | grep purge-stale-form-submissions
 ```
 
 Expected line on each daily run:
