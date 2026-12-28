@@ -22,7 +22,7 @@ export type PostHogAnalyticsConfig = {
 
 export const analyticsEnvironment = (): AnalyticsEnvironment => {
   const raw = process.env.POSTHOG_ENVIRONMENT || process.env.NODE_ENV || "development"
-  if (raw === "production" || raw === "staging" || raw === "development") return raw
+  if (raw === "production" || raw === "development") return raw
   return "development"
 }
 

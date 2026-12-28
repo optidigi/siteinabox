@@ -39,7 +39,7 @@ export type CmsEventName = (typeof CMS_EVENT_NAMES)[number]
 
 export type SiabAnalyticsEventName = PublicSiteEventName | CmsEventName
 
-export type AnalyticsEnvironment = "production" | "staging" | "development"
+export type AnalyticsEnvironment = "production" | "development"
 
 export type AnalyticsBaseProperties = {
   schema_version: 1

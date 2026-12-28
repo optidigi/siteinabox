@@ -50,12 +50,6 @@ and follow the executable source until the source is intentionally changed.
   constraints, and unknowns.
 - [`mcp-projections.md`](mcp-projections.md) — generated MCP projection
   inventory and compatibility evidence.
-- [`public-export-inventory.md`](public-export-inventory.md) — package export
-  reachability and compatibility evidence.
-- [`siab-014-schema-residue-audit.md`](siab-014-schema-residue-audit.md) —
-  deferred high-risk schema residue audit.
-- [`test-durability.md`](test-durability.md) — retained-test and replacement
-  evidence; it complements the taxonomy rather than replacing it.
 - [`verification-matrix.md`](verification-matrix.md) and
   [`verification-matrix.json`](verification-matrix.json) — checked command
   inventory and profiles.

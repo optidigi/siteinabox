@@ -104,16 +104,6 @@ await build({
   outfile: path.join(outDir, "retry-legal-notification.bundled.mjs"),
 })
 
-// Operator-run renderer staging bootstrap. This ships in the CMS runtime image
-// so production seeding uses the same reviewed image artifact as the app,
-// without depending on TS source files, pnpm, or dev dependencies in the
-// container.
-await build({
-  ...sharedBuildOpts,
-  entryPoints: [path.join(repoRoot, "scripts/seed-renderer-staging-tenants.ts")],
-  outfile: path.join(outDir, "seed-renderer-staging-tenants.bundled.mjs"),
-})
-
 // Idempotent operator command for explicitly activating a reviewed renderer
 // hostname alias after its canonical tenant snapshot is live.
 await build({
