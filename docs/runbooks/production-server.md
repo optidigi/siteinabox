@@ -15,13 +15,11 @@ described in [infra release channels](https://github.com/optidigi/infra#release-
 | Secrets | `secrets/siteinabox-*/prod.env` and `prod.files/` (sops-encrypted) |
 | Data | `/srv/data/siteinabox-cms/prod/{postgres,payload}` |
 
-## Rehearse on CI
+## Before a risky change
 
-There is no permanent staging. Before a risky change, run infra → Actions → **Rehearsal** with
-product `siteinabox` and the commit to test. See
-[rehearsals](https://github.com/optidigi/infra/blob/main/docs/staging.md). Check live tunnels,
-Cloudflare Access, DNS/TLS and provider delivery separately. To try a small app by hand, run it
-locally ([local development](local-development.md)).
+There is no staging. `ci` tests the built CMS with the renderer, and every image by itself. To try a
+change by hand, run it locally ([local development](local-development.md)). Neither covers live
+tunnels, Cloudflare Access, DNS/TLS and provider delivery: check those separately.
 
 ## Releasing
 
