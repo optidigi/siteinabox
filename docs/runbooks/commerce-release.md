@@ -3,7 +3,7 @@
 Before changing stages, rehearse the [six-image release](image-publication.md#publish-and-release)
 with synthetic tenants, test callbacks and fake providers. Record the schema and
 configuration revisions, reviewer and recovery plan. The
-[CI rehearsal](production-server.md#rehearse-on-ci) covers the application stack.
+CI covers the application; see [before a risky change](production-server.md#before-a-risky-change).
 Run separate isolated checks for commerce providers and the Exchange worker.
 
 The commerce lifecycle is a High-risk production operation. Provider writes
