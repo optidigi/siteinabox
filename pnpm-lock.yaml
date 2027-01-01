@@ -228,7 +228,7 @@ importers:
         version: 5.3.2
       '@hookform/resolvers':
         specifier: ^7.0.0
-        version: 7.0.36(@standard-schema/spec@1.1.0)(ajv@8.21.0)(react-hook-form@7.94.0(@types/react@19.3.0)(react@19.3.1))(zod@4.6.7)
+        version: 7.0.37(@standard-schema/spec@1.1.0)(ajv@8.21.0)(react-hook-form@7.94.0(@types/react@19.3.0)(react@19.3.1))(zod@4.6.7)
       '@lexical/clipboard':
         specifier: 0.50.0
         version: 0.50.0(typescript@6.0.3)
@@ -698,7 +698,7 @@ importers:
         version: 7.94.0(@types/react@19.3.0)(react@19.3.1)
       recharts:
         specifier: 3.10.1
-        version: 3.10.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@17.0.2)(react@19.3.1)(redux@5.0.1)
+        version: 3.10.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(react@19.3.1)(redux@5.0.1)
       tailwind-merge:
         specifier: ^3.7.0
         version: 3.7.0
@@ -1751,8 +1751,8 @@ packages:
       '@standard-schema/spec': ^1.0.0
       hono: 5.0.0
 
-  '@hookform/resolvers@7.0.36':
-    resolution: {integrity: sha512-pxVFHFneEeFDUxwtQ564JAk0yqB0y5y1RmNX7EMW6f8gqriGd48lO7nsk1IyDWGSCqA23ZAs2KiS9QJs190J1g==}
+  '@hookform/resolvers@7.0.37':
+    resolution: {integrity: sha512-VyFiY4uLCHhAfnBITCWR8TyqpMW64XCdQtKCupKw5EuqtGxd8juB+x6Z64krQLiFp/kJKej6zDQBTABCE4Ah/A==}
     peerDependencies:
       '@standard-schema/spec': ^1.0.0
       '@vinejs/vine': ^2.0.0 || ^3.0.0 || ^4.0.0
@@ -2485,8 +2485,8 @@ packages:
   '@posthog/browser-common@0.5.2':
     resolution: {integrity: sha512-8GvfEshFdeKIccuy3kpp6mDBxawQtRamMYRCwzy1r1ixLKQVLAGs3afhOf6r75yp59ZQBi5mtXQgUJ2Jz8eHuw==}
 
-  '@posthog/core@1.74.5':
-    resolution: {integrity: sha512-B7tID2oO24Vk/+dhlDCx+JFOuDyWXynmkCroeH8XK5We/ONJrQxE7yniGHhpNtq/S+iIHSd7WI0RqYrFqvDkeg==}
+  '@posthog/core@1.74.6':
+    resolution: {integrity: sha512-+tpaqs6mOoyaDfxw9N7Jm0VNL5TOaPvyyDQQ/KdqOScZ7sXkZLsz7oRKlRYllEEt6+dTNGckhHBVy1WQ7G8xtA==}
 
   '@posthog/types@1.430.2':
     resolution: {integrity: sha512-lArG9BNKELOS0nf2POs5muxeouUjc8ZkLx/Dy5dVk0dLoL5v8UygaySyGfMdTlw9GsbLRspNVw+0Ctz86rYwCA==}
@@ -5160,8 +5160,8 @@ packages:
     resolution: {integrity: sha512-Ag3wB2o37wslZS19hZqorUnrnzSkpOVy+IiiDEiTqNubEYpYuHWIf6K4psgN2ZWKExS4xhVCrRVfb/wfW8fWJA==}
     engines: {node: '>= 10'}
 
-  iron-webcrypto@1.2.1:
-    resolution: {integrity: sha512-feOM6FaSr6rEABp/eDfVseKyTMDt+KGpeB35SkVn9Tyn0CqvVsY3EwI0v5i8nMHyJnzCIQf7nsy3p41TPkJZhg==}
+  iron-webcrypto@1.2.2:
+    resolution: {integrity: sha512-vZ/7btuGd6tR4dqG3jofweqKdhv6MdTStoLGYlBDosMAOXjYYEMQnbqIcwWsE2ToWh2kZ9yTf8NpR/JWuaTqwA==}
 
   is-alphabetical@2.0.1:
     resolution: {integrity: sha512-FWyyY60MeTNyeSRpkM2Iry0G9hpr7/9kD40mD/cGQEuilcZYS4okz8SN2Q6rLCJ8gbCt6fN+rC+6tMGS99LaxQ==}
@@ -8038,7 +8038,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       hono: 5.0.0
 
-  '@hookform/resolvers@7.0.36(@standard-schema/spec@1.1.0)(ajv@8.21.0)(react-hook-form@7.94.0(@types/react@19.3.0)(react@19.3.1))(zod@4.6.7)':
+  '@hookform/resolvers@7.0.37(@standard-schema/spec@1.1.0)(ajv@8.21.0)(react-hook-form@7.94.0(@types/react@19.3.0)(react@19.3.1))(zod@4.6.7)':
     dependencies:
       '@standard-schema/utils': 0.3.0
       react-hook-form: 7.94.0(@types/react@19.3.0)(react@19.3.1)
@@ -8839,10 +8839,10 @@ snapshots:
 
   '@posthog/browser-common@0.5.2':
     dependencies:
-      '@posthog/core': 1.74.5
+      '@posthog/core': 1.74.6
       '@posthog/types': 1.430.2
 
-  '@posthog/core@1.74.5':
+  '@posthog/core@1.74.6':
     dependencies:
       '@posthog/types': 1.430.2
 
@@ -11235,7 +11235,7 @@ snapshots:
       crossws: 0.3.5
       defu: 6.1.7
       destr: 2.0.5
-      iron-webcrypto: 1.2.1
+      iron-webcrypto: 1.2.2
       node-mock-http: 1.0.5
       radix3: 1.1.2
       ufo: 1.6.4
@@ -11358,7 +11358,7 @@ snapshots:
 
   ipaddr.js@2.2.0: {}
 
-  iron-webcrypto@1.2.1: {}
+  iron-webcrypto@1.2.2: {}
 
   is-alphabetical@2.0.1: {}
 
@@ -12353,7 +12353,7 @@ snapshots:
   posthog-js@1.415.2:
     dependencies:
       '@posthog/browser-common': 0.5.2
-      '@posthog/core': 1.74.5
+      '@posthog/core': 1.74.6
       '@posthog/types': 1.430.2
       core-js: 3.52.0
       dompurify: 3.5.0
@@ -12367,7 +12367,7 @@ snapshots:
 
   posthog-node@5.74.0:
     dependencies:
-      '@posthog/core': 1.74.5
+      '@posthog/core': 1.74.6
 
   preact@10.29.8: {}
 
@@ -12603,26 +12603,6 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       react-is: 16.13.1
-      react-redux: 9.3.3(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1)
-      reselect: 5.2.0
-      tiny-invariant: 1.3.3
-      use-sync-external-store: 1.7.0(react@19.3.1)
-      victory-vendor: 37.4.1
-    transitivePeerDependencies:
-      - '@types/react'
-      - redux
-
-  recharts@3.10.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react-is@17.0.2)(react@19.3.1)(redux@5.0.1):
-    dependencies:
-      '@reduxjs/toolkit': 2.17.0(@types/react@19.3.0)(react-redux@9.3.3(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1)
-      clsx: 2.1.1
-      decimal.js-light: 2.5.1
-      es-toolkit: 1.54.0
-      eventemitter3: 5.0.4
-      immer: 11.2.26
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-      react-is: 17.0.2
       react-redux: 9.3.3(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1)
       reselect: 5.2.0
       tiny-invariant: 1.3.3
