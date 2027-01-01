@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.14.0",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=24.22.3 <25.0.0"
   },
@@ -44,8 +44,8 @@
     "ci:scripts:test": "node --test scripts/cms-test-plan.test.mjs scripts/image-build-cache.test.mjs scripts/postgres-readiness.test.mjs"
   },
   "devDependencies": {
-    "@types/node": "26.6.6",
-    "sass": "2.1.0",
+    "@types/node": "26.6.12",
+    "sass": "2.3.0",
     "yaml": "2.9.1"
   }
 }
